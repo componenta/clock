@@ -17,11 +17,16 @@ use Throwable;
  */
 trait CreatesDateTimeImmutable
 {
-    private(set) DateTimeZone $timezone;
+    private DateTimeZone $resolvedTimezone;
+
+    /** A snapshot; reinitializing the returned object cannot change the factory. */
+    public DateTimeZone $timezone {
+        get => clone $this->resolvedTimezone;
+    }
 
     public function fromTimestamp(int $timestamp): DateTimeImmutable
     {
-        return new DateTimeImmutable("@$timestamp")->setTimezone($this->timezone);
+        return new DateTimeImmutable("@$timestamp")->setTimezone($this->resolvedTimezone);
     }
 
     public function fromMicroTimestamp(float $timestamp): DateTimeImmutable
@@ -53,7 +58,7 @@ trait CreatesDateTimeImmutable
             throw new DateTimeParseException((string) $timestamp, context: ['type' => 'micro_timestamp']);
         }
 
-        return $datetime->setTimezone($this->timezone);
+        return $datetime->setTimezone($this->resolvedTimezone);
     }
 
     public function fromFormat(string $format, string $datetime): DateTimeImmutable
@@ -63,7 +68,7 @@ trait CreatesDateTimeImmutable
         }
 
         try {
-            $result = DateTimeImmutable::createFromFormat($format, $datetime, $this->timezone);
+            $result = DateTimeImmutable::createFromFormat($format, $datetime, $this->resolvedTimezone);
         } catch (\ValueError $error) {
             throw new DateTimeParseException($datetime, $format, previous: $error);
         }
@@ -79,13 +84,13 @@ trait CreatesDateTimeImmutable
             throw DateTimeParseException::fromFormat($format, $datetime);
         }
 
-        return $result->setTimezone($this->timezone);
+        return $result->setTimezone($this->resolvedTimezone);
     }
 
     public function parse(string $datetime): DateTimeImmutable
     {
         try {
-            $result = new DateTimeImmutable($datetime, $this->timezone);
+            $result = new DateTimeImmutable($datetime, $this->resolvedTimezone);
         } catch (Throwable $e) {
             throw DateTimeParseException::fromString($datetime, $e);
         }
@@ -96,7 +101,7 @@ trait CreatesDateTimeImmutable
             throw DateTimeParseException::fromString($datetime);
         }
 
-        return $result->setTimezone($this->timezone);
+        return $result->setTimezone($this->resolvedTimezone);
     }
 
     public function create(
@@ -122,7 +127,7 @@ trait CreatesDateTimeImmutable
         $result = DateTimeImmutable::createFromFormat(
             'Y-m-d H:i:s.u',
             $formatted,
-            $this->timezone,
+            $this->resolvedTimezone,
         );
 
         if ($result === false) {
@@ -143,6 +148,6 @@ trait CreatesDateTimeImmutable
     public function fromInterface(DateTimeInterface $datetime): DateTimeImmutable
     {
         return DateTimeImmutable::createFromInterface($datetime)
-            ->setTimezone($this->timezone);
+            ->setTimezone($this->resolvedTimezone);
     }
 }

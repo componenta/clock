@@ -16,7 +16,9 @@ trait ResolvesTimezone
     private static function resolveTimezone(DateTimeZone|string|null $timezone): DateTimeZone
     {
         if ($timezone instanceof DateTimeZone) {
-            return $timezone;
+            // DateTimeZone can be reinitialized by explicitly calling its constructor.
+            // Capture the timezone as a normal owned value, not a caller-owned object.
+            $timezone = $timezone->getName();
         }
 
         if ($timezone === null) {

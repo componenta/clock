@@ -49,7 +49,7 @@ $parsed = $clock->parse('2026-06-07 12:00:00');
 $fromFormat = $clock->fromFormat('Y-m-d', '2026-06-07');
 ```
 
-The configured timezone is exposed as a read-only property:
+The configured timezone is exposed as a read-only snapshot. Reinitializing a supplied or returned DateTimeZone object cannot change the factory:
 
 ```php
 $clock->timezone->getName();
@@ -99,3 +99,5 @@ Subtract readings from the same source to measure elapsed time. Do not serialize
 ### Installation compatibility
 
 This development branch prepares a version 2 release: `componenta/config` is optional at runtime. Applications that use `ConfigProvider` must explicitly require Config 3 or 4. The existing 1.x line retains its original installation contract. Calendar-time behavior and PSR-20 aliases are unchanged.
+
+The `FrozenClock::$frozen` property also returns an independent snapshot; mutate frozen time only through `advance()` or `freeze()`. Explicit constructor reinitialization of an existing factory or frozen clock is unsupported and raises `LogicException`. These changes protect the configuration and preserve existing readable property names and public method signatures.

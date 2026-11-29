@@ -23,7 +23,8 @@ use Psr\Clock\ClockInterface;
 interface DateTimeFactoryInterface extends ClockInterface
 {
     /**
-     * Returns the current timezone used by the factory.
+     * Returns the current timezone as an independent snapshot.
+     * Modifying or reinitializing the returned object must not change the factory.
      */
     public DateTimeZone $timezone { get; }
 

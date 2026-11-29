@@ -27,7 +27,12 @@ final class FrozenClock implements DateTimeFactoryInterface
 {
     use ResolvesTimezone, CreatesDateTimeImmutable;
 
-    private(set) DateTimeImmutable $frozen;
+    private DateTimeImmutable $frozenAt;
+
+    /** A snapshot of the frozen instant, independent of caller mutations. */
+    public DateTimeImmutable $frozen {
+        get => clone $this->frozenAt;
+    }
 
     /**
      * @param DateTimeInterface|string|int $frozenAt Initial frozen time
@@ -40,18 +45,19 @@ final class FrozenClock implements DateTimeFactoryInterface
         DateTimeInterface|string|int $frozenAt,
         DateTimeZone|string|null $timezone = null,
     ) {
-        $this->timezone = self::resolveTimezone($timezone);
-        $this->frozen = self::resolveDateTime($frozenAt, $this->timezone);
+        if (isset($this->resolvedTimezone)) {
+            throw new \LogicException('The frozen clock is already initialized.');
+        }
+        $resolved = self::resolveTimezone($timezone);
+        $instant = self::resolveDateTime($frozenAt, $resolved);
+        $this->resolvedTimezone = $resolved;
+        $this->frozenAt = $instant;
     }
 
     private static function resolveDateTime(
         DateTimeInterface|string|int $value,
         DateTimeZone $timezone,
     ): DateTimeImmutable {
-        if ($value instanceof DateTimeImmutable) {
-            return $value->setTimezone($timezone);
-        }
-
         if ($value instanceof DateTimeInterface) {
             return DateTimeImmutable::createFromInterface($value)->setTimezone($timezone);
         }
@@ -126,12 +132,12 @@ final class FrozenClock implements DateTimeFactoryInterface
     public function advance(string $modifier): void
     {
         try {
-            $result = $this->frozen->modify($modifier);
+            $result = $this->frozenAt->modify($modifier);
         } catch (Exception) {
             throw DateTimeParseException::invalidModifier($modifier);
         }
 
-        $this->frozen = $result;
+        $this->frozenAt = $result;
     }
 
     /**
@@ -139,7 +145,7 @@ final class FrozenClock implements DateTimeFactoryInterface
      */
     public function freeze(DateTimeInterface|string|int $datetime): void
     {
-        $this->frozen = self::resolveDateTime($datetime, $this->timezone);
+        $this->frozenAt = self::resolveDateTime($datetime, $this->resolvedTimezone);
     }
 
     public function getTimezone(): DateTimeZone
@@ -151,11 +157,11 @@ final class FrozenClock implements DateTimeFactoryInterface
     {
         $resolved = self::resolveTimezone($timezone);
 
-        if ($resolved->getName() === $this->timezone->getName()) {
+        if ($resolved->getName() === $this->resolvedTimezone->getName()) {
             return $this;
         }
 
-        return new self($this->frozen, $resolved);
+        return new self($this->frozenAt, $resolved);
     }
 
     /**
@@ -163,12 +169,12 @@ final class FrozenClock implements DateTimeFactoryInterface
      */
     public function now(): DateTimeImmutable
     {
-        return clone $this->frozen;
+        return clone $this->frozenAt;
     }
 
     public function today(): DateTimeImmutable
     {
-        return $this->frozen->setTime(0, 0, 0, 0);
+        return $this->frozenAt->setTime(0, 0, 0, 0);
     }
 
     public function tomorrow(): DateTimeImmutable
@@ -184,7 +190,7 @@ final class FrozenClock implements DateTimeFactoryInterface
     public function relative(string $modifier): DateTimeImmutable
     {
         try {
-            $result = $this->frozen->modify($modifier);
+            $result = $this->frozenAt->modify($modifier);
         } catch (\Throwable) {
             throw DateTimeParseException::invalidModifier($modifier);
         }

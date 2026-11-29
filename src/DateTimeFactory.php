@@ -30,7 +30,10 @@ final class DateTimeFactory implements DateTimeFactoryInterface
      */
     public function __construct(DateTimeZone|string|null $timezone = null)
     {
-        $this->timezone = self::resolveTimezone($timezone);
+        if (isset($this->resolvedTimezone)) {
+            throw new \LogicException('The datetime factory is already initialized.');
+        }
+        $this->resolvedTimezone = self::resolveTimezone($timezone);
     }
 
     public function getTimezone(): DateTimeZone
@@ -42,7 +45,7 @@ final class DateTimeFactory implements DateTimeFactoryInterface
     {
         $resolved = self::resolveTimezone($timezone);
 
-        if ($resolved->getName() === $this->timezone->getName()) {
+        if ($resolved->getName() === $this->resolvedTimezone->getName()) {
             return $this;
         }
 
@@ -51,7 +54,7 @@ final class DateTimeFactory implements DateTimeFactoryInterface
 
     public function now(): DateTimeImmutable
     {
-        return new DateTimeImmutable('now', $this->timezone);
+        return new DateTimeImmutable('now', $this->resolvedTimezone);
     }
 
     public function today(): DateTimeImmutable
@@ -72,7 +75,7 @@ final class DateTimeFactory implements DateTimeFactoryInterface
     public function fromInterface(DateTimeInterface $datetime): DateTimeImmutable
     {
         return DateTimeImmutable::createFromInterface($datetime)
-            ->setTimezone($this->timezone);
+            ->setTimezone($this->resolvedTimezone);
     }
 
     public function relative(string $modifier): DateTimeImmutable
