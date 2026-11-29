@@ -48,11 +48,11 @@ final class DateTimeParseException extends InvalidArgumentException
 
     private function truncate(string $value, int $maxLength = 50): string
     {
-        if (mb_strlen($value) <= $maxLength) {
+        if (mb_strlen($value, 'UTF-8') <= $maxLength) {
             return $value;
         }
 
-        return mb_substr($value, 0, $maxLength - 3) . '...';
+        return mb_substr($value, 0, $maxLength - 3, 'UTF-8') . '...';
     }
 
     public static function fromFormat(string $format, string $input): self
