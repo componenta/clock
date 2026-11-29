@@ -24,6 +24,7 @@ final class NanosecondArithmeticTest extends TestCase
         yield 'cross native boundary' => [PHP_INT_MAX, $limit + 2048.0, 2049];
         yield 'two large floats' => [$limit, $limit + 2048.0, 2048.0];
         yield 'twice native boundary' => [0, $limit * 2, $limit * 2];
+        yield 'fraction beyond the 32-bit range' => [1, 2147483651.25, 2147483650.25];
         yield 'smallest positive float' => [0, 5e-324, 5e-324];
         yield 'fractional earlier' => [1.25, 2, 0.75];
         yield 'fractional later' => [1, 1.75, 0.75];
@@ -71,6 +72,15 @@ final class NanosecondArithmeticTest extends TestCase
         yield 'at deadline' => [1.25, 2.75, 1.5, 0];
         yield 'after deadline' => [1.25, 3, 1.5, 0];
         yield 'extreme finite budget' => [0, 0.25, PHP_FLOAT_MAX, PHP_FLOAT_MAX];
+
+        // A representable integer budget must not be increased by rounding
+        // a fractional elapsed time to the next, out-of-range binary64 value.
+        yield 'remaining never exceeds integer budget' => [
+            0,
+            0.25,
+            PHP_INT_MAX,
+            PHP_INT_SIZE === 8 ? PHP_INT_MAX : PHP_INT_MAX - 0.25,
+        ];
     }
 
     #[DataProvider('budgets')]

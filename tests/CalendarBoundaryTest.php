@@ -228,4 +228,30 @@ final class CalendarBoundaryTest extends TestCase
         $clock->advance('+1 day');
         self::assertSame('1970-01-02 01:00:00+01:00', $clock->now()->format('Y-m-d H:i:sP'));
     }
+
+
+    public function testPreEpochGapCrossingMidnightUsesFirstInstantRatherThanNativeNormalization(): void
+    {
+        // Toronto skipped 23:30 to 00:30 across March 30/31, 1919.
+        // Native setTime(00:00) normalizes by one hour to 01:00, but
+        // the date actually began at 00:30 local time.
+        $zone = 'America/Toronto';
+        $source = new FrozenClock('1919-03-31 12:00:00', $zone);
+        $live = DateTimeFactory::inTimezone($zone, $source);
+        $expected = -1601753400;
+        foreach ([$source, $live] as $calendar) {
+            $source->freeze('1919-03-31 12:00:00');
+            $actual = $calendar->today();
+            self::assertSame($expected, $actual->getTimestamp());
+            self::assertSame('1919-03-31 00:30:00.000000-04:00', $actual->format('Y-m-d H:i:s.uP'));
+            $previous = DateTimeImmutable::createFromTimestamp($expected - 1)->setTimezone($actual->getTimezone());
+            self::assertSame('1919-03-30 23:29:59-05:00', $previous->format('Y-m-d H:i:sP'));
+
+            $source->freeze('1919-03-30 12:00:00');
+            self::assertSame($expected, $calendar->tomorrow()->getTimestamp());
+            $source->freeze('1919-04-01 12:00:00');
+            self::assertSame($expected, $calendar->yesterday()->getTimestamp());
+        }
+        self::assertSame($expected, FrozenClock::atDate(1919, 3, 31, $zone)->now()->getTimestamp());
+    }
 }

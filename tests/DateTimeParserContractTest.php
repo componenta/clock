@@ -262,4 +262,46 @@ final class DateTimeParserContractTest extends TestCase
         $value = '1899-12-31 23:59:50.654321 +01:00 Europe/Stockholm';
         self::assertNull(DateTimeParser::tryParseFormat($format, $value, $zone));
     }
+
+
+    public function testExplicitTimestampDoesNotRequireAnInspectableNamedZoneWindow(): void
+    {
+        $zone = new DateTimeZone('Europe/London');
+        // Named-zone local parsing cannot inspect years beyond 9999 or
+        // incomplete transition windows at the 32-bit timestamp boundary.
+        $timestamps = PHP_INT_SIZE === 8 ? [253402300800] : [PHP_INT_MIN, PHP_INT_MAX];
+        foreach ($timestamps as $timestamp) {
+            $value = $timestamp . ' Europe/London';
+            $actual = DateTimeParser::tryParseFormat('U e', $value, $zone);
+            self::assertInstanceOf(DateTimeImmutable::class, $actual);
+            self::assertSame($timestamp, $actual->getTimestamp());
+            self::assertSame('Europe/London', $actual->getTimezone()->getName());
+            self::assertSame($value, $actual->format('U e'));
+        }
+    }
+
+    public function testNamedZoneWindowAtNativeIntegerLimits(): void
+    {
+        if (PHP_INT_SIZE !== 4) {
+            self::markTestSkipped('Civil years 1–9999 fit in the 64-bit timestamp range.');
+        }
+
+        $zone = new DateTimeZone('Europe/London');
+        foreach ([PHP_INT_MIN + 172800, PHP_INT_MAX - 172800] as $timestamp) {
+            $date = DateTimeImmutable::createFromTimestamp($timestamp)->setTimezone($zone);
+            $value = $date->format('Y-m-d H:i:s');
+            self::assertSame($timestamp, DateTimeParser::tryParseAbsolute($value, $zone)?->getTimestamp());
+            self::assertSame($timestamp, DateTimeParser::tryParseFormat('Y-m-d H:i:s', $value, $zone)?->getTimestamp());
+        }
+
+        foreach ([PHP_INT_MIN + 172799, PHP_INT_MAX - 172799] as $timestamp) {
+            $date = DateTimeImmutable::createFromTimestamp($timestamp)->setTimezone($zone);
+            $value = $date->format('Y-m-d H:i:s');
+            self::assertNull(DateTimeParser::tryParseAbsolute($value, $zone));
+            self::assertNull(DateTimeParser::tryParseFormat('Y-m-d H:i:s', $value, $zone));
+            // The same absolute instant can still be parsed with an explicit
+            // fixed offset, which needs no named-zone transition inspection.
+            self::assertSame($timestamp, DateTimeParser::tryParseAbsolute($date->format('Y-m-d H:i:sP'), $zone)?->getTimestamp());
+        }
+    }
 }

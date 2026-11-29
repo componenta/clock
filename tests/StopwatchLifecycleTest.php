@@ -192,4 +192,37 @@ final class StopwatchLifecycleTest extends TestCase
         self::assertTrue($deadline->isExpired());
         self::assertTrue($copy->isExpired());
     }
+
+
+    public function testHydratedStopwatchRejectsReentrantConstructionAndRecoversAfterFailure(): void
+    {
+        // A hydrator can allocate an object before invoking its constructor.
+        // Reentrant callbacks must not observe or replace incomplete state.
+        $watch = new \ReflectionClass(Stopwatch::class)->newInstanceWithoutConstructor();
+        $source = new class($watch) implements MonotonicClockInterface {
+            public int $reads = 0;
+
+            public function __construct(private readonly Stopwatch $watch) {}
+
+            public function nowNanoseconds(): int
+            {
+                ++$this->reads;
+                $this->watch->__construct(new ManualMonotonicClock(999));
+                return 100;
+            }
+        };
+
+        try {
+            $watch->__construct($source);
+            self::fail('Reentrant initialization was accepted.');
+        } catch (LogicException) {
+            self::assertSame(1, $source->reads);
+        }
+
+        // The failed attempt must not leave the object permanently busy.
+        $replacement = new ManualMonotonicClock(100);
+        $watch->__construct($replacement);
+        $replacement->advance(7);
+        self::assertSame(7, $watch->stop());
+    }
 }
