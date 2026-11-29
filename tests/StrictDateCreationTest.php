@@ -31,6 +31,7 @@ final class StrictDateCreationTest extends TestCase
         self::assertSame('2024-02-29 23:59:59.999999', $factory->createStrict(2024, 2, 29, 23, 59, 59, 999999)->format('Y-m-d H:i:s.u'));
         self::assertSame('0001-01-01 00:00:00.000000', $factory->createStrict(1, 1, 1)->format('Y-m-d H:i:s.u'));
         self::assertSame('9999-12-31', $factory->createStrict(9999, 12, 31)->format('Y-m-d'));
+        self::assertSame('2000-02-29 00:00:00.000001', $factory->createStrict(2000, 2, 29, microsecond: 1)->format('Y-m-d H:i:s.u'));
         self::assertSame('2026-03-02', $factory->create(2026, 2, 30)->format('Y-m-d'));
         self::assertSame('UTC', $factory->createStrict(2026, 1, 1)->getTimezone()->getName());
     }
@@ -55,6 +56,13 @@ final class StrictDateCreationTest extends TestCase
                 'second overflow' => [2026, 1, 1, 0, 0, 60],
                 'negative microsecond' => [2026, 1, 1, 0, 0, 0, -1],
                 'microsecond overflow' => [2026, 1, 1, 0, 0, 0, 1000000],
+                'non-leap century' => [1900, 2, 29],
+                'extreme month' => [2026, PHP_INT_MAX, 1],
+                'extreme day' => [2026, 1, PHP_INT_MIN],
+                'extreme hour' => [2026, 1, 1, PHP_INT_MAX],
+                'extreme minute' => [2026, 1, 1, 0, PHP_INT_MIN],
+                'extreme second' => [2026, 1, 1, 0, 0, PHP_INT_MAX],
+                'extreme microseconds' => [2026, 1, 1, 0, 0, 0, PHP_INT_MAX],
             ] as $name => $components) {
                 yield ($frozen ? 'frozen ' : 'live ') . $name => [$frozen, $components];
             }
