@@ -15,8 +15,10 @@ final class ConfigProviderTest extends TestCase
 {
     public function testRegistersFactoryAndAliases(): void
     {
-        $config = (new ConfigProvider())();
+        $provider = new ConfigProvider();
+        $config = $provider();
         $dependencies = $config[ConfigKey::DEPENDENCIES];
+        self::assertSame($provider->getAliases(), $dependencies[ConfigKey::ALIASES]);
 
         self::assertArrayHasKey(DateTimeFactory::class, $dependencies[ConfigKey::FACTORIES]);
         self::assertArrayHasKey(\Componenta\Clock\MonotonicClock::class, $dependencies[ConfigKey::FACTORIES]);

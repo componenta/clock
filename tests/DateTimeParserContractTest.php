@@ -161,4 +161,43 @@ final class DateTimeParserContractTest extends TestCase
             date_default_timezone_set($original);
         }
     }
+
+    public function testLeapCenturyRulesAndRecoveryAfterInvalidInput(): void
+    {
+        $zone = new DateTimeZone('UTC');
+        foreach (['0000-01-01', '1900-02-29', '2100-02-29', '2026-04-31'] as $invalid) {
+            self::assertNull(DateTimeParser::tryParseAbsolute($invalid, $zone));
+            self::assertSame('2000-02-29', DateTimeParser::tryParseAbsolute('2000-02-29', $zone)?->format('Y-m-d'));
+        }
+        self::assertSame('1000-01-01', DateTimeParser::tryParseAbsolute('1000-01-01', $zone)?->format('Y-m-d'));
+        self::assertSame('1000-01-01', DateTimeParser::tryParseAbsolute('1000-01-01T00:00:00Z', $zone)?->format('Y-m-d'));
+        self::assertNull(DateTimeParser::tryParseFormat('Y-m-d', '1900-02-29', $zone));
+        self::assertSame('2000-02-29', DateTimeParser::tryParseFormat('Y-m-d', '2000-02-29', $zone)?->format('Y-m-d'));
+        $reference = new DateTimeImmutable('2030-01-01T12:34:56.123456Z');
+        self::assertNull(DateTimeParser::tryParseRelative('24:00', $reference));
+        self::assertSame('2030-01-02 12:34:56.123456', DateTimeParser::tryParseRelative('+1 day', $reference)?->format('Y-m-d H:i:s.u'));
+    }
+
+    public function testRepeatedWholeCalendarDateIsAmbiguousForLocalInputs(): void
+    {
+        if (PHP_INT_SIZE !== 8) {
+            self::markTestSkipped('Historical date is outside the 32-bit timestamp range.');
+        }
+
+        // Apia repeated the whole of July 4, 1892. The clock offsets were
+        // +12:33:04 and -11:26:56; no offset-less time on that date is unique.
+        $zone = new DateTimeZone('Pacific/Apia');
+        foreach (['00:00:00', '00:00:01', '12:34:56', '23:59:59'] as $time) {
+            $text = '1892-07-04 ' . $time;
+            self::assertNull(DateTimeParser::tryParseAbsolute($text, $zone));
+            self::assertNull(DateTimeParser::tryParseFormat('Y-m-d H:i:s', $text, $zone));
+        }
+
+        foreach (['1892-07-03 23:59:59', '1892-07-05 00:00:00'] as $text) {
+            $actual = DateTimeParser::tryParseAbsolute($text, $zone);
+            self::assertInstanceOf(DateTimeImmutable::class, $actual);
+            self::assertSame($text, $actual->format('Y-m-d H:i:s'));
+        }
+    }
+
 }

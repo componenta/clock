@@ -188,4 +188,61 @@ final class CalendarCreationContractTest extends TestCase
         }
         self::fail('Invalid timezone was accepted.');
     }
+
+    #[DataProvider('factories')]
+    public function testNativeParsingDiagnosticsDoNotPoisonSubsequentValidCalls(bool $frozen): void
+    {
+        $factory = $this->factory($frozen);
+        foreach ([
+            [fn () => $factory->parse('2026-02-30'), fn () => $factory->parse('2024-02-29'), '2024-02-29'],
+            [fn () => $factory->fromFormat('!Y-m-d', '2026-02-30'), fn () => $factory->fromFormat('!Y-m-d', '2024-02-29'), '2024-02-29'],
+            [fn () => $factory->relative('2026-02-30'), fn () => $factory->relative('@0'), '1970-01-01'],
+        ] as [$invalid, $valid, $expected]) {
+            $caught = null;
+            try {
+                $invalid();
+            } catch (DateTimeParseException $failure) {
+                $caught = $failure;
+            }
+            self::assertInstanceOf(DateTimeParseException::class, $caught);
+            self::assertSame($expected, $valid()->format('Y-m-d'));
+        }
+    }
+
+    public function testComponentFailureCarriesOriginalComponentsAndModifierCategory(): void
+    {
+        $factory = $this->factory(false);
+        $caught = null;
+        try {
+            $factory->createStrict(2026, 2, 30, 17, 23, 31, 123456);
+        } catch (DateTimeParseException $failure) {
+            $caught = $failure;
+        }
+        self::assertInstanceOf(DateTimeParseException::class, $caught);
+        self::assertSame('2026-02-30 17:23:31.123456', $caught->input);
+        self::assertSame('Y-m-d H:i:s.u', $caught->format);
+        self::assertSame([
+            'type' => 'components',
+            'year' => 2026,
+            'month' => 2,
+            'day' => 30,
+            'hour' => 17,
+            'minute' => 23,
+            'second' => 31,
+            'microsecond' => 123456,
+        ], $caught->context);
+
+        $caught = null;
+        try {
+            $factory->relative('not-a-date');
+        } catch (DateTimeParseException $failure) {
+            $caught = $failure;
+        }
+        self::assertInstanceOf(DateTimeParseException::class, $caught);
+        self::assertSame('relative_modifier', $caught->context['type']);
+        self::assertSame('not-a-date', $caught->input);
+        self::assertNull($caught->format);
+        self::assertInstanceOf(\DateMalformedStringException::class, $caught->getPrevious());
+    }
+
 }

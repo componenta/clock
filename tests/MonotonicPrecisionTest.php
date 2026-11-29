@@ -177,4 +177,62 @@ final class MonotonicPrecisionTest extends TestCase
         $watch = new Stopwatch($source);
         self::assertEquals(0, $watch->stop());
     }
+
+    public function testExactElapsedNearIntegerLimitSurvivesMixedRepresentation(): void
+    {
+        // A float tick outside the integer range can have an exact integer
+        // difference from its origin. The odd integer origin must not be
+        // rounded before subtraction.
+        $excess = PHP_INT_SIZE === 8 ? 9007199254740992 : 2048;
+        $limit = PHP_INT_MAX + 1.0;
+        $source = new class($excess + 3) implements MonotonicClockInterface {
+            public function __construct(public int|float $tick) {}
+            public function nowNanoseconds(): int|float { return $this->tick; }
+        };
+        $watch = new Stopwatch($source);
+        $deadline = Deadline::after(PHP_INT_MAX, $source);
+        $source->tick = $limit + $excess;
+        self::assertSame(PHP_INT_MAX - 2, $watch->elapsedNanoseconds());
+        self::assertSame(2, $deadline->remainingNanoseconds());
+        self::assertFalse($deadline->isExpired());
+
+        $source->tick = $limit + $excess + 2048.0;
+        self::assertTrue($deadline->isExpired());
+        self::assertSame(0, $deadline->remainingNanoseconds());
+
+        $source->tick = $excess + 1;
+        $watch = new Stopwatch($source);
+        $source->tick = $limit + $excess;
+        self::assertSame(PHP_INT_MAX, $watch->stop());
+    }
+
+    public function testDeadlineDoesNotRoundExactSmallFractionalDifferencesAtLargeTicks(): void
+    {
+        // All operands and expected differences are exact binary fractions.
+        // The 32-bit boundary is representable as a float on both platforms.
+        $source = new class implements MonotonicClockInterface {
+            public int|float $tick = 2147483647.25;
+            public function nowNanoseconds(): int|float { return $this->tick; }
+        };
+        $watch = new Stopwatch($source);
+        $deadline = Deadline::after(1.5, $source);
+        $source->tick = 2147483647;
+        try {
+            $watch->elapsedNanoseconds();
+        } catch (RuntimeException $failure) {
+            self::assertTrue($watch->isRunning);
+            $source->tick = 2147483648.0;
+            self::assertSame(0.75, $watch->elapsedNanoseconds());
+            self::assertSame(0.75, $deadline->remainingNanoseconds());
+            $source->tick = 2147483648.5;
+            self::assertSame(1.25, $watch->elapsedNanoseconds());
+            self::assertSame(0.25, $deadline->remainingNanoseconds());
+            $source->tick = 2147483648.75;
+            self::assertSame(1.5, $watch->stop());
+            self::assertTrue($deadline->isExpired());
+            return;
+        }
+        self::fail('A backwards fractional reading was accepted.');
+    }
+
 }
