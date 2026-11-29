@@ -56,6 +56,43 @@ final class CalendarCreationContractTest extends TestCase
     }
 
     #[DataProvider('factories')]
+    public function testMicroTimestampNativeUpperBoundary(bool $frozen): void
+    {
+        $factory = $this->factory($frozen);
+        $limit = PHP_INT_MAX + 1.0;
+
+        if (PHP_INT_SIZE === 4) {
+            $actual = $factory->fromMicroTimestamp((float) PHP_INT_MAX);
+            self::assertSame(PHP_INT_MAX, $actual->getTimestamp());
+            self::assertSame('000000', $actual->format('u'));
+
+            $actual = $factory->fromMicroTimestamp(PHP_INT_MAX + 0.5);
+            self::assertSame(PHP_INT_MAX, $actual->getTimestamp());
+            self::assertSame('500000', $actual->format('u'));
+
+            // This representable value is below 2^31, but rounds across it.
+            $invalid = [$limit - 0.00000025, $limit];
+        } else {
+            $last = PHP_INT_MAX - 1023;
+            $actual = $factory->fromMicroTimestamp((float) $last);
+            self::assertSame($last, $actual->getTimestamp());
+            self::assertSame('000000', $actual->format('u'));
+            $invalid = [$limit, $limit + 2048.0];
+        }
+
+        foreach ($invalid as $timestamp) {
+            $caught = null;
+            try {
+                $factory->fromMicroTimestamp($timestamp);
+            } catch (DateTimeParseException $failure) {
+                $caught = $failure;
+            }
+            self::assertInstanceOf(DateTimeParseException::class, $caught);
+            self::assertSame('micro_timestamp', $caught->context['type']);
+        }
+    }
+
+    #[DataProvider('factories')]
     public function testPermissiveConstructionDefaultsAndExplicitComponents(bool $frozen): void
     {
         $factory = $this->factory($frozen);

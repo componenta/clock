@@ -46,7 +46,12 @@ interface DateTimeFactoryInterface extends CalendarInterface
      * Accepts a float where the integer part is seconds and the fractional
      * part represents microseconds (e.g., 1234567890.123456).
      *
+     * The integral Unix second after rounding must fit the native integer range.
+     * Round the nonnegative fractional field to microseconds using PHP round();
+     * a carry advances the second. The input retains normal float precision limits.
+     *
      * @param float $timestamp Unix timestamp with microsecond precision, may be negative
+     * @throws Exception\DateTimeParseException If non-finite or outside the supported range.
      */
     public function fromMicroTimestamp(float $timestamp): DateTimeImmutable;
 

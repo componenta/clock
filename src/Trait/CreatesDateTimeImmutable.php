@@ -55,7 +55,9 @@ trait CreatesDateTimeImmutable
 
     public function fromMicroTimestamp(float $timestamp): DateTimeImmutable
     {
-        if (!is_finite($timestamp) || $timestamp < PHP_INT_MIN || $timestamp >= PHP_INT_MAX) {
+        // An exclusive, exactly representable integer bound on both platforms.
+        // On 32-bit PHP, PHP_INT_MAX itself is a valid floating-point timestamp.
+        if (!is_finite($timestamp) || $timestamp < PHP_INT_MIN || $timestamp >= PHP_INT_MAX + 1.0) {
             throw new DateTimeParseException(is_nan($timestamp) ? 'NAN' : (string) $timestamp, context: ['type' => 'micro_timestamp']);
         }
 
@@ -64,13 +66,14 @@ trait CreatesDateTimeImmutable
         $seconds = (int) floor($timestamp);
         $microseconds = (int) round(($timestamp - $seconds) * 1_000_000);
 
-        // Normalize microseconds overflow (can happen due to rounding)
-        if ($microseconds >= 1_000_000) {
-            $seconds++;
-            $microseconds -= 1_000_000;
-        } elseif ($microseconds < 0) {
-            $seconds--;
-            $microseconds += 1_000_000;
+        // Rounding the nonnegative fractional second may carry to the next
+        // second. On 32-bit PHP this can cross the native timestamp range.
+        if ($microseconds === 1_000_000) {
+            if ($seconds === PHP_INT_MAX) {
+                throw new DateTimeParseException((string) $timestamp, context: ['type' => 'micro_timestamp']);
+            }
+            ++$seconds;
+            $microseconds = 0;
         }
 
         $datetime = DateTimeImmutable::createFromFormat(
