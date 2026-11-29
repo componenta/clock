@@ -20,8 +20,8 @@ final class ExceptionDiagnosticsTest extends TestCase
             foreach (['UTF-8', 'ISO-8859-1'] as $encoding) {
                 mb_internal_encoding($encoding);
                 foreach ([49, 50, 51, 200] as $length) {
-                    $input = str_repeat('я', $length);
-                    $preview = $length <= 50 ? $input : str_repeat('я', 47) . '...';
+                    $input = 'А' . str_repeat('я', $length - 1);
+                    $preview = $length <= 50 ? $input : 'А' . str_repeat('я', 46) . '...';
                     $plain = new DateTimeParseException($input);
                     $formatted = new DateTimeParseException($input, 'Y-m-d');
                     self::assertSame("Failed to parse datetime string '$preview'", $plain->getMessage());
@@ -77,5 +77,60 @@ final class ExceptionDiagnosticsTest extends TestCase
                 self::assertSame(0, $failure->getCode());
             }
         }
+    }
+
+
+    public function testGeneratedMessagesEscapeControlsWithoutLosingRawFields(): void
+    {
+        $input = "bad\r\nentry\0\x1b\u{0085}\u{2028}\u{2029}";
+        $preview = 'bad\r\nentry\u0000\u001b\u0085\u2028\u2029';
+
+        $parsed = new DateTimeParseException($input, $input);
+        self::assertSame("Failed to parse '$preview' using format '$preview'", $parsed->getMessage());
+        self::assertSame($input, $parsed->input);
+        self::assertSame($input, $parsed->format);
+
+        $modifier = DateTimeParseException::invalidModifier($input);
+        self::assertSame("Invalid relative datetime modifier '$preview'", $modifier->getMessage());
+        self::assertSame($input, $modifier->input);
+
+        $timezone = new InvalidTimezoneException($input);
+        self::assertSame("Invalid timezone '$preview'", $timezone->getMessage());
+        self::assertSame($input, $timezone->timezone);
+
+        // Explicit application-supplied messages are not reinterpreted.
+        $custom = new DateTimeParseException($input, message: "Application\nmessage");
+        self::assertSame("Application\nmessage", $custom->getMessage());
+    }
+
+    public function testLongFormatModifierAndTimezoneAreBoundedLikeInput(): void
+    {
+        $input = 'A' . str_repeat('ю', 500);
+        $preview = 'A' . str_repeat('ю', 46) . '...';
+        $parsed = new DateTimeParseException('bad', $input);
+        self::assertSame("Failed to parse 'bad' using format '$preview'", $parsed->getMessage());
+        self::assertSame($input, $parsed->format);
+
+        $modifier = DateTimeParseException::invalidModifier($input);
+        self::assertSame("Invalid relative datetime modifier '$preview'", $modifier->getMessage());
+        self::assertSame($input, $modifier->input);
+
+        $timezone = new InvalidTimezoneException($input);
+        self::assertSame("Invalid timezone '$preview'", $timezone->getMessage());
+        self::assertSame($input, $timezone->timezone);
+    }
+
+    public function testInvalidUtf8ProducesSafeBytePreviewAndRetainsOriginalInput(): void
+    {
+        $input = "bad\xff\nentry";
+        $parsed = new DateTimeParseException($input);
+        self::assertSame("Failed to parse datetime string 'bad\\377\\nentry'", $parsed->getMessage());
+        self::assertSame($input, $parsed->input);
+        self::assertSame(1, preg_match('//u', $parsed->getMessage()));
+
+        $long = "\xff" . str_repeat('a', 100);
+        $parsed = new DateTimeParseException($long);
+        self::assertSame("Failed to parse datetime string '\\377" . str_repeat('a', 46) . "...'", $parsed->getMessage());
+        self::assertSame($long, $parsed->input);
     }
 }

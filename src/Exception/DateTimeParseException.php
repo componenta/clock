@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Clock\Exception;
 
+use Componenta\Clock\Internal\DiagnosticPreview;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use Throwable;
@@ -35,24 +36,15 @@ final class DateTimeParseException extends InvalidArgumentException
         if ($this->format !== null) {
             return sprintf(
                 "Failed to parse '%s' using format '%s'",
-                $this->truncate($this->input),
-                $this->format,
+                DiagnosticPreview::of($this->input),
+                DiagnosticPreview::of($this->format),
             );
         }
 
         return sprintf(
             "Failed to parse datetime string '%s'",
-            $this->truncate($this->input),
+            DiagnosticPreview::of($this->input),
         );
-    }
-
-    private function truncate(string $value, int $maxLength = 50): string
-    {
-        if (mb_strlen($value, 'UTF-8') <= $maxLength) {
-            return $value;
-        }
-
-        return mb_substr($value, 0, $maxLength - 3, 'UTF-8') . '...';
     }
 
     public static function fromFormat(string $format, string $input): self
@@ -84,7 +76,7 @@ final class DateTimeParseException extends InvalidArgumentException
             input: $modifier,
             format: null,
             context: ['type' => 'relative_modifier'],
-            message: sprintf("Invalid relative datetime modifier '%s'", $modifier),
+            message: sprintf("Invalid relative datetime modifier '%s'", DiagnosticPreview::of($modifier)),
             previous: $previous,
         );
     }
