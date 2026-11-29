@@ -121,6 +121,12 @@ for _ in range(3000):
     origin = RNG.choice(anchors + [RNG.randrange(MAX + 1)])
     duration = RNG.choice(anchors + [RNG.randrange(MAX + 1)])
     budgets.append(sequence(origin, duration))
+# Exercise independently sampled binary64 values, not just combinations of
+# fixed anchors and native integers. The seed and sequence ordering are fixed.
+for _ in range(1000):
+    origin = math.ldexp(RNG.random(), RNG.randrange(-1074, 1024))
+    duration = math.ldexp(RNG.random(), RNG.randrange(-1074, 1024))
+    budgets.append(sequence(origin, duration))
 # Separate all-integer sequences demonstrate the exact integer contract.
 for _ in range(1000):
     origin = RNG.randrange(MAX + 1)
@@ -143,8 +149,9 @@ for index, ((origin, duration, ticks), line) in enumerate(zip(budgets, lines), 1
         raise SystemExit(f'Budget {index}: incomplete sample sequence')
     start, budget = Fraction(origin), Fraction(duration)
     previous = budget
+    previous_elapsed = Fraction(0)
     integral = type(origin) is int and type(duration) is int
-    for tick, (remaining, expired) in zip(ticks, actual):
+    for tick, (remaining, expired, elapsed) in zip(ticks, actual):
         samples += 1
         integral = integral and type(tick) is int
         expected = max(Fraction(0), budget + start - Fraction(tick))
@@ -165,4 +172,23 @@ for index, ((origin, duration, ticks), line) in enumerate(zip(budgets, lines), 1
                 raise SystemExit(f'Budget {index}: excessive floating error for {origin!r}, {duration!r}, {tick!r}: {remaining!r}, expected {expected}')
         previous = value
 
+        expected_elapsed = Fraction(tick) - start
+        elapsed_value = Fraction(elapsed)
+        if elapsed_value < previous_elapsed:
+            raise SystemExit(f'Stopwatch {index}: decreasing elapsed time at {tick!r}: {elapsed!r}')
+        if type(origin) is int and type(tick) is int and type(elapsed) is not int:
+            raise SystemExit(f'Stopwatch {index}: integer inputs returned non-integer elapsed time')
+        if expected_elapsed.denominator == 1 and expected_elapsed <= MAX:
+            if elapsed_value != expected_elapsed:
+                raise SystemExit(f'Stopwatch {index}: lost exact integer elapsed time at {tick!r}')
+        else:
+            rounded_elapsed = float(expected_elapsed)
+            if Fraction(rounded_elapsed) == expected_elapsed:
+                if elapsed_value != expected_elapsed:
+                    raise SystemExit(f'Stopwatch {index}: lost representable elapsed time at {tick!r}')
+            elif abs(elapsed_value - Fraction(rounded_elapsed)) > Fraction(math.ulp(rounded_elapsed)):
+                raise SystemExit(f'Stopwatch {index}: excessive floating error at {tick!r}: {elapsed!r}')
+        previous_elapsed = elapsed_value
+
 print(f'Independent Deadline oracle: {samples} samples across {len(budgets)} sequences passed; {exact_samples} integer-contract samples')
+print(f'Independent Stopwatch oracle: {samples} elapsed samples and {len(budgets)} stopped-state checks passed')

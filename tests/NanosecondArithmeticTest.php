@@ -108,4 +108,19 @@ final class NanosecondArithmeticTest extends TestCase
             self::assertSame($expected, $actual);
         }
     }
+
+
+    public function testMixedSubtractionDoesNotRoundAwayAnOddIntegerBeforeSubtracting(): void
+    {
+        if (PHP_INT_SIZE !== 8) {
+            self::markTestSkipped('An odd integer above 2^53 requires 64-bit PHP.');
+        }
+
+        // (2^53 + 3) - (2^51 + 1/2) = 3 * 2^51 + 5/2.
+        // The nearest binary64 is 6755399441055746 (ties to even).
+        // Native mixed subtraction rounds the first operand before
+        // subtracting and produces 6755399441055748, two ULPs away.
+        $actual = NanosecondArithmetic::subtract(9007199254740995, 2251799813685248.5);
+        self::assertLessThanOrEqual(1.0, abs($actual - 6755399441055746.0));
+    }
 }

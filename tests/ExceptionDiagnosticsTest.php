@@ -133,4 +133,20 @@ final class ExceptionDiagnosticsTest extends TestCase
         self::assertSame("Failed to parse datetime string '\\377" . str_repeat('a', 46) . "...'", $parsed->getMessage());
         self::assertSame($long, $parsed->input);
     }
+
+
+    public function testInvalidUtf8BytePreviewAtExactLengthBoundary(): void
+    {
+        foreach ([49, 50, 51] as $length) {
+            $input = "\xff" . str_repeat('a', $length - 1);
+            $preview = '\\377' . str_repeat('a', $length <= 50 ? $length - 1 : 46);
+            if ($length > 50) {
+                $preview .= '...';
+            }
+
+            $failure = new DateTimeParseException($input);
+            self::assertSame("Failed to parse datetime string '$preview'", $failure->getMessage());
+            self::assertSame($input, $failure->input);
+        }
+    }
 }
