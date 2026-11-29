@@ -81,9 +81,7 @@ final class FrozenClock implements DateTimeFactoryInterface
         }
 
         // Check for warnings
-        $errors = DateTimeImmutable::getLastErrors();
-
-        if ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0)) {
+        if (DateTimeImmutable::getLastErrors() !== false) {
             throw DateTimeParseException::fromString($value);
         }
 

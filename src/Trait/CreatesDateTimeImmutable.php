@@ -40,8 +40,7 @@ trait CreatesDateTimeImmutable
             throw DateTimeParseException::invalidModifier($modifier, $failure);
         }
 
-        $errors = DateTimeImmutable::getLastErrors();
-        if ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0)) {
+        if (DateTimeImmutable::getLastErrors() !== false) {
             throw DateTimeParseException::invalidModifier($modifier);
         }
 
@@ -109,9 +108,7 @@ trait CreatesDateTimeImmutable
         }
 
         // Check for warnings (e.g., date overflow like Feb 30 -> Mar 2)
-        $errors = DateTimeImmutable::getLastErrors();
-
-        if ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0)) {
+        if (DateTimeImmutable::getLastErrors() !== false) {
             throw DateTimeParseException::fromFormat($format, $datetime);
         }
 
@@ -130,9 +127,7 @@ trait CreatesDateTimeImmutable
             throw DateTimeParseException::fromString($datetime, $e);
         }
 
-        $errors = DateTimeImmutable::getLastErrors();
-
-        if ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0)) {
+        if (DateTimeImmutable::getLastErrors() !== false) {
             throw DateTimeParseException::fromString($datetime);
         }
 

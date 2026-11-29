@@ -159,3 +159,14 @@ Elapsed-time arithmetic compares integral ticks exactly even when a source alter
 Calendar-day boundaries, including `FrozenClock::atDate()`, select the first occurrence when local midnight repeats, and the earliest valid instant of the normalized local date when midnight is skipped. Fully skipped dates retain PHP's native normalization. Native behavior is retained outside the safe integer timestamp range; `createStrict()` continues to use PHP's resolution of ambiguous local times.
 
 Named-zone transition checks are bounded to civil years 1–9999 and a complete native integer timestamp window. Calendar-day operations retain PHP's native result outside that range. Strict `DateTimeParser` local/format parsing returns null if named-zone ambiguity cannot safely be checked; native timestamp inputs, explicit fixed offsets and UTC need no transition query. This avoids unbounded future DST extrapolation and DateRangeError on 32-bit platforms. `assertFormat()` checks format controls; `tryParseFormat()` checks actual native parse/format round trips per value.
+
+### Strict parsing
+
+| Signature | Result and timezone |
+|---|---|
+| `DateTimeParser::tryParseAbsolute(string\|DateTimeInterface\|int $value, DateTimeZone $timezone): ?DateTimeImmutable` | Absolute date in years 0001–9999 or date/time with seconds, optional 1–6 fractional digits and explicit Z or ±HH:MM. An offset-less string uses the supplied zone. Explicit offsets and datetime objects retain their own zone; integer Unix timestamps use the supplied zone. |
+| `DateTimeParser::tryParseRelative(string $value, DateTimeInterface $reference): ?DateTimeImmutable` | Native PHP relative or time-only grammar evaluated against the reference. Rejects absolute calendar components, timezone changes and numeric-only strings. Retains native calendar normalization. |
+| `DateTimeParser::assertFormat(string $format): void` | Rejects empty formats, NUL, unescaped parser controls and incomplete escapes. Does not establish that the native parser supports a format. |
+| `DateTimeParser::tryParseFormat(string $format, string $value, DateTimeZone $timezone): ?DateTimeImmutable` | Native parsing with epoch defaults and exact output round trip. Unsupported or non-round-tripping inputs return null. |
+
+Invalid values return null; invalid format configuration raises InvalidArgumentException. Named-zone local times must be unambiguous in absolute and formatted parsing. Formatted parsing uses PHP's native grammar rather than the fixed ISO grammar of tryParseAbsolute. Relative expressions retain PHP's calendar arithmetic. Since PHP 8.2, getLastErrors() returns false when there are no warnings or errors, so PHP 8.4+ requires no additional count checks.

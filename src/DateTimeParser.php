@@ -39,7 +39,7 @@ final class DateTimeParser
             $value,
             $parts,
             PREG_UNMATCHED_AS_NULL,
-        ) !== 1 || (int) substr($parts['date'], 0, 4) === 0) {
+        ) !== 1 || str_starts_with($parts['date'], '0000-')) {
             return null;
         }
 
@@ -127,8 +127,8 @@ final class DateTimeParser
 
     private static function hasParseErrors(): bool
     {
-        $errors = DateTimeImmutable::getLastErrors();
-        return $errors !== false && ($errors['warning_count'] !== 0 || $errors['error_count'] !== 0);
+        // Since PHP 8.2, false means no warnings or errors.
+        return DateTimeImmutable::getLastErrors() !== false;
     }
 
     private static function isUnambiguous(DateTimeImmutable $date): bool
