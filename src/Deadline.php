@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Clock;
 
+use Componenta\Clock\Internal\NanosecondArithmetic;
 use InvalidArgumentException;
 
 /** A non-resettable monotonic time budget starting at creation. */
@@ -43,7 +44,12 @@ final readonly class Deadline
     {
         $elapsed = $this->stopwatch->elapsedNanoseconds();
 
-        return $elapsed >= $this->durationNanoseconds ? 0 : $this->durationNanoseconds - $elapsed;
+        if (NanosecondArithmetic::compare($elapsed, $this->durationNanoseconds) >= 0) {
+            return 0;
+        }
+
+        $remaining = NanosecondArithmetic::subtract($this->durationNanoseconds, $elapsed);
+        return is_float($this->durationNanoseconds) ? (float) $remaining : $remaining;
     }
 
     /** Read the same budget; true at the inclusive expiration boundary. */

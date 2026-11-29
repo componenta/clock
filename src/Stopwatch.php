@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Clock;
 
+use Componenta\Clock\Internal\NanosecondArithmetic;
 use LogicException;
 use RuntimeException;
 
@@ -50,13 +51,13 @@ final class Stopwatch
         }
 
         $reading = $this->read($this->clock);
-        if ($reading < $this->lastReading) {
+        if (NanosecondArithmetic::compare($reading, $this->lastReading) < 0) {
             throw new RuntimeException('The monotonic clock moved backwards.');
         }
 
         $this->lastReading = $reading;
 
-        return $reading - $this->startedAt;
+        return NanosecondArithmetic::subtract($reading, $this->startedAt);
     }
 
     /**

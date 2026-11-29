@@ -153,3 +153,5 @@ Date inputs, formats and relative modifiers containing NUL bytes are invalid. Th
 ### Development checks
 
 Run `composer test` for the strict PHPUnit suite, `composer coverage` with PCOV/Xdebug for source coverage, and `composer mutation` for full-source Infection testing. Native adapter failure and interruption tests use isolated processes; other integration tests use real PHP clocks and sleepers. The initial mutation audit records its baseline without excluding source classes.
+
+Elapsed-time arithmetic compares integral ticks exactly even when a source alternates between int and exactly representable float values. Subtraction is performed before any unavoidable floating-point approximation. A reading at the exclusive integer upper bound is distinct from PHP_INT_MAX. Fractional or out-of-range durations retain the limitations of native floating-point precision.

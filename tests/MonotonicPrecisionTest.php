@@ -1,0 +1,139 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Componenta\Clock\Tests;
+
+use Componenta\Clock\Deadline;
+use Componenta\Clock\MonotonicClockInterface;
+use Componenta\Clock\Stopwatch;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+
+final class MonotonicPrecisionTest extends TestCase
+{
+    public function testChangingNumericRepresentationCannotExpireAndReviveTheSameDeadline(): void
+    {
+        // On 64-bit PHP, the odd starting tick cannot be represented as a float.
+        // The adjacent even tick can be represented exactly in either type.
+        $start = PHP_INT_SIZE === 8 ? 9007199254740993 : 1001;
+        $source = new class($start) implements MonotonicClockInterface {
+            public function __construct(public int|float $tick) {}
+            public function nowNanoseconds(): int|float { return $this->tick; }
+        };
+        $watch = new Stopwatch($source);
+        $deadline = Deadline::after(2, $source);
+
+        foreach ([$start + 1, (float) ($start + 1), $start + 1] as $tick) {
+            $source->tick = $tick;
+            self::assertSame(1, $watch->elapsedNanoseconds());
+            self::assertSame(1, $deadline->remainingNanoseconds());
+            self::assertFalse($deadline->isExpired());
+        }
+
+        $source->tick = $start + 2;
+        self::assertSame(2, $watch->stop());
+        self::assertTrue($deadline->isExpired());
+    }
+
+    public function testBoundaryBetweenIntegerAndFloatingPointReadingsDoesNotLoseElapsedNanoseconds(): void
+    {
+        $source = new class implements MonotonicClockInterface {
+            public int|float $tick = PHP_INT_MAX;
+            public function nowNanoseconds(): int|float { return $this->tick; }
+        };
+        $watch = new Stopwatch($source);
+        $deadline = Deadline::after(2, $source);
+        $limit = PHP_INT_MAX + 1.0;
+
+        $source->tick = $limit;
+        self::assertSame(1, $watch->elapsedNanoseconds());
+        self::assertSame(1, $deadline->remainingNanoseconds());
+        self::assertFalse($deadline->isExpired());
+
+        $source->tick = PHP_INT_MAX;
+        foreach ([fn () => $watch->elapsedNanoseconds(), fn () => $deadline->remainingNanoseconds()] as $call) {
+            $caught = null;
+            try {
+                $call();
+            } catch (RuntimeException $failure) {
+                $caught = $failure;
+            }
+            self::assertInstanceOf(RuntimeException::class, $caught);
+        }
+
+        $source->tick = $limit + 2048.0;
+        self::assertSame(2049, $watch->stop());
+        self::assertTrue($deadline->isExpired());
+    }
+
+    public function testFloatingBudgetAtTheIntegerBoundaryIsNotPrematurelyExpired(): void
+    {
+        $source = new class implements MonotonicClockInterface {
+            public int|float $tick = 0;
+            public function nowNanoseconds(): int|float { return $this->tick; }
+        };
+        $limit = PHP_INT_MAX + 1.0;
+        $deadline = Deadline::after($limit, $source);
+
+        $source->tick = PHP_INT_MAX;
+        self::assertSame(1.0, $deadline->remainingNanoseconds());
+        self::assertFalse($deadline->isExpired());
+        $source->tick = $limit;
+        self::assertSame(0, $deadline->remainingNanoseconds());
+        self::assertTrue($deadline->isExpired());
+    }
+
+    public function testMixedFractionalReadingsPreserveElapsedDurationAndBudget(): void
+    {
+        $source = new class implements MonotonicClockInterface {
+            public int|float $tick = 99.25;
+            public function nowNanoseconds(): int|float { return $this->tick; }
+        };
+        $watch = new Stopwatch($source);
+        $deadline = Deadline::after(2, $source);
+
+        foreach ([100, 100.0] as $tick) {
+            $source->tick = $tick;
+            self::assertSame(0.75, $watch->elapsedNanoseconds());
+            self::assertSame(1.25, $deadline->remainingNanoseconds());
+        }
+
+        $source->tick = 100.5;
+        self::assertSame(1.25, $watch->elapsedNanoseconds());
+        self::assertSame(0.75, $deadline->remainingNanoseconds());
+        $source->tick = 102;
+        self::assertSame(2.75, $watch->stop());
+        self::assertTrue($deadline->isExpired());
+    }
+
+    public function testIntegerOriginAndFractionalReadingRetainFraction(): void
+    {
+        $source = new class implements MonotonicClockInterface {
+            public int|float $tick = 100;
+            public function nowNanoseconds(): int|float { return $this->tick; }
+        };
+        $watch = new Stopwatch($source);
+        $deadline = Deadline::after(1.25, $source);
+        $source->tick = 100.75;
+        self::assertSame(0.75, $watch->elapsedNanoseconds());
+        self::assertSame(0.5, $deadline->remainingNanoseconds());
+        $source->tick = 101.25;
+        self::assertSame(1.25, $watch->stop());
+        self::assertTrue($deadline->isExpired());
+    }
+
+    public function testOutOfRangeReadingsDoNotOverflowOrBecomeNegative(): void
+    {
+        $source = new class implements MonotonicClockInterface {
+            public int|float $tick = 0;
+            public function nowNanoseconds(): int|float { return $this->tick; }
+        };
+        $watch = new Stopwatch($source);
+        $source->tick = PHP_FLOAT_MAX;
+        self::assertSame(PHP_FLOAT_MAX, $watch->stop());
+
+        $watch = new Stopwatch($source);
+        self::assertEquals(0, $watch->stop());
+    }
+}
