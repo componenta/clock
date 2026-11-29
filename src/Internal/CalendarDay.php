@@ -37,8 +37,10 @@ final class CalendarDay
             return $candidate;
         }
 
-        $midnight = $timestamp + $candidate->getOffset()
-            - ((int) $candidate->format('H') * 3600 + (int) $candidate->format('i') * 60 + (int) $candidate->format('s'));
+        // Translate the instant to nominal local seconds. Floor modulo also
+        // handles pre-epoch dates, unlike PHP's signed remainder alone.
+        $local = $timestamp + $candidate->getOffset();
+        $midnight = $local - (($local % 86400 + 86400) % 86400);
         foreach ($transitions as $index => $transition) {
             $start = max($transition['ts'], $midnight - $transition['offset']);
             $end = $transitions[$index + 1]['ts'] ?? $timestamp + 1;
