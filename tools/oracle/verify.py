@@ -45,7 +45,7 @@ for _ in range(6000):
 payload = ''.join(json.dumps(pair, allow_nan=False) + '\n' for pair in pairs)
 result = subprocess.run(['php', str(DRIVER)], input=payload, text=True, capture_output=True, timeout=60)
 if result.returncode != 0 or result.stderr:
-    raise SystemExit(f'PHP oracle driver failed ({result.returncode}):\n{result.stderr}')
+    raise SystemExit(f'PHP oracle driver failed ({result.returncode}):\n{result.stderr}\nOutput tail:\n{result.stdout[-1500:]}')
 lines = result.stdout.splitlines()
 if len(lines) != len(pairs):
     raise SystemExit(f'Expected {len(pairs)} results; got {len(lines)}')
