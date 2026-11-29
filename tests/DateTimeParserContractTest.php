@@ -227,12 +227,13 @@ final class DateTimeParserContractTest extends TestCase
     {
         $zone = new DateTimeZone('UTC');
         // Native parsing chooses the later occurrence in London and the
-        // earlier occurrence in New York. Both are distinguishable by offset.
+        // earlier occurrence in New York when EDT is parsed.
         $cases = [
             ['Y-m-d H:i:s.u P e', '2026-10-25 01:30:00.654321 +00:00 Europe/London', 1792891800, 0, 'Europe/London'],
             ['Y-m-d H:i:s.u O e', '2026-10-25 01:30:00.654321 +0000 Europe/London', 1792891800, 0, 'Europe/London'],
             ['Y-m-d H:i:s.u T e', '2026-10-25 01:30:00.654321 GMT Europe/London', 1792891800, 0, 'Europe/London'],
-            ['Y-m-d H:i:s.u P e', '2025-11-02 01:30:00.654321 -04:00 America/New_York', 1762061400, -14400, 'America/New_York'],
+            ['Y-m-d H:i:s.u T e', '2025-11-02 01:30:00.654321 EDT America/New_York', 1762061400, -14400, 'America/New_York'],
+            ['Y-m-d H:i:s.u P e', '2026-04-05 01:45:00.654321 +10:30 Australia/Lord_Howe', 1775315700, 37800, 'Australia/Lord_Howe'],
         ];
         foreach ($cases as [$format, $value, $timestamp, $offset, $timezone]) {
             $actual = DateTimeParser::tryParseFormat($format, $value, $zone);
