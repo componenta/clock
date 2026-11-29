@@ -9,6 +9,7 @@ use Componenta\Clock\DateTimeFactoryInterface;
 use Componenta\Clock\Exception\DateTimeParseException;
 use Componenta\Clock\FrozenClock;
 use DateMalformedStringException;
+use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -115,7 +116,10 @@ final class CalendarBoundaryTest extends TestCase
         $first = $calendar->today();
         self::assertSame($expected, $first->format('Y-m-d H:i:s.u'));
         self::assertSame($firstOffset, $first->getOffset());
-        self::assertSame($before, $first->modify('-1 second')->format('Y-m-d'));
+        // Compare adjacent instants, not wall-clock modifier arithmetic across a gap.
+        $previous = DateTimeImmutable::createFromTimestamp($first->getTimestamp() - 1)
+            ->setTimezone($first->getTimezone());
+        self::assertSame($before, $previous->format('Y-m-d'));
 
         $source->freeze($before . ' 12:34:56');
         self::assertSame($first->getTimestamp(), $calendar->tomorrow()->getTimestamp());
