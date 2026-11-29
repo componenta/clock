@@ -149,3 +149,7 @@ A consumer must recheck a monotonic Deadline after an interruptible wait. The DI
 A stopwatch (and its Deadline reader) does not support overlapping samples. Recursive or Fiber-overlapping reads and stops raise `LogicException`; an unsuccessful sample leaves the previous state intact. A stopwatch may be cloned between samples (sharing the source but not stop state); cloning during a suspended sample is rejected.
 
 Date inputs, formats and relative modifiers containing NUL bytes are invalid. They are rejected with DateTimeParseException instead of allowing PHP to ignore or truncate part of the input. Failed frozen assignments leave the existing instant unchanged.
+
+### Development checks
+
+Run `composer test` for the strict PHPUnit suite, `composer coverage` with PCOV/Xdebug for source coverage, and `composer mutation` for full-source Infection testing. Native adapter failure and interruption tests use isolated processes; other integration tests use real PHP clocks and sleepers. The initial mutation audit records its baseline without excluding source classes.
