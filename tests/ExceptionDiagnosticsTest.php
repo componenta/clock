@@ -82,8 +82,8 @@ final class ExceptionDiagnosticsTest extends TestCase
 
     public function testGeneratedMessagesEscapeControlsWithoutLosingRawFields(): void
     {
-        $input = "bad\r\nentry\0\x1b\u{0085}\u{2028}\u{2029}";
-        $preview = 'bad\r\nentry\u0000\u001b\u0085\u2028\u2029';
+        $input = "bad\r\nentry\0\x1b\x7f\u{0085}\u{009b}\u{2028}\u{2029}";
+        $preview = 'bad\u000d\u000aentry\u0000\u001b\u007f\u0085\u009b\u2028\u2029';
 
         $parsed = new DateTimeParseException($input, $input);
         self::assertSame("Failed to parse '$preview' using format '$preview'", $parsed->getMessage());

@@ -28,11 +28,11 @@ final class DiagnosticPreview
         }
 
         // Escape ASCII and Unicode controls, including line separators.
-        // JSON encoding a single code point keeps the escaping independent
-        // of the application's global multibyte configuration.
+        // Encode each matched code point explicitly, including DEL (which
+        // JSON's ordinary string encoder does not escape).
         return preg_replace_callback(
             '/[\x00-\x1f\x7f-\x9f\x{2028}\x{2029}]/u',
-            static fn (array $match): string => substr(json_encode($match[0], JSON_THROW_ON_ERROR), 1, -1),
+            static fn (array $match): string => sprintf('\u%04x', mb_ord($match[0], 'UTF-8')),
             $value,
         ) ?? addcslashes($value, "\0..\37\177..\377");
     }
