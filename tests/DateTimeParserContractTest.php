@@ -42,7 +42,7 @@ final class DateTimeParserContractTest extends TestCase
         $lower = $transition + min($before, $after);
         $upper = $transition + max($before, $after);
 
-        foreach ([$lower - 1, $lower, $lower + 1, intdiv($lower + $upper, 2), $upper - 1, $upper, $upper + 1] as $wall) {
+        foreach ([$lower - 1, $lower, $lower + 1, $lower + intdiv($upper - $lower, 2), $upper - 1, $upper, $upper + 1] as $wall) {
             $text = gmdate('Y-m-d H:i:s', $wall) . '.654321';
             $absolute = DateTimeParser::tryParseAbsolute($text, $timezone);
             $formatted = DateTimeParser::tryParseFormat('Y-m-d H:i:s.u', $text, $timezone);
