@@ -1,0 +1,154 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Componenta\Clock\Tests;
+
+use Componenta\Clock\DateTimeFactory;
+use Componenta\Clock\DateTimeFactoryInterface;
+use Componenta\Clock\Exception\DateTimeParseException;
+use Componenta\Clock\Exception\InvalidTimezoneException;
+use Componenta\Clock\FrozenClock;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class CalendarCreationContractTest extends TestCase
+{
+    public static function factories(): iterable
+    {
+        yield 'live' => [false];
+        yield 'frozen' => [true];
+    }
+
+    private function factory(bool $frozen): DateTimeFactoryInterface
+    {
+        return $frozen ? new FrozenClock(0, 'UTC') : DateTimeFactory::utc();
+    }
+
+    #[DataProvider('factories')]
+    public function testMicrosecondTimestampsBeforeAndAfterEpochAndCarry(bool $frozen): void
+    {
+        $factory = $this->factory($frozen);
+        // Expected pairs are floor Unix seconds plus the nonnegative
+        // microsecond field. Values around a rounding carry are well away
+        // from binary floating-point half-way ambiguity.
+        $vectors = [
+            [-1.5, -2, '500000'],
+            [-0.125, -1, '875000'],
+            [-0.1234564, -1, '876544'],
+            [-0.1234566, -1, '876543'],
+            [-0.00000025, 0, '000000'],
+            [-1.99999975, -2, '000000'],
+            [0.0, 0, '000000'],
+            [0.125, 0, '125000'],
+            [0.1234564, 0, '123456'],
+            [0.1234566, 0, '123457'],
+            [0.99999975, 1, '000000'],
+            [(float) PHP_INT_MIN, PHP_INT_MIN, '000000'],
+        ];
+
+        foreach ($vectors as [$input, $seconds, $microseconds]) {
+            $actual = $factory->fromMicroTimestamp($input);
+            self::assertSame($seconds, $actual->getTimestamp(), (string) $input);
+            self::assertSame($microseconds, $actual->format('u'), (string) $input);
+            self::assertSame('UTC', $actual->getTimezone()->getName());
+        }
+    }
+
+    #[DataProvider('factories')]
+    public function testPermissiveConstructionDefaultsAndExplicitComponents(bool $frozen): void
+    {
+        $factory = $this->factory($frozen);
+        self::assertSame('2024-02-29 00:00:00.000000', $factory->create(2024, 2, 29)->format('Y-m-d H:i:s.u'));
+        self::assertSame('2024-02-29 21:47:36.012345', $factory->create(2024, 2, 29, 21, 47, 36, 12345)->format('Y-m-d H:i:s.u'));
+        self::assertSame('2026-03-02 00:00:00.000000', $factory->create(2026, 2, 30)->format('Y-m-d H:i:s.u'));
+    }
+
+    public function testFrozenFactoriesAndTimezoneConversionKeepIndependentState(): void
+    {
+        $date = FrozenClock::atDate(2026, 7, 15, 'Europe/Stockholm');
+        self::assertSame('2026-07-15 00:00:00.000000+02:00', $date->now()->format('Y-m-d H:i:s.uP'));
+
+        $clock = FrozenClock::at(2026, 7, 15, 21, 47, 36, 'Europe/Stockholm');
+        self::assertSame('2026-07-15 21:47:36.000000+02:00', $clock->now()->format('Y-m-d H:i:s.uP'));
+        $utc = $clock->withTimezone('UTC');
+        self::assertSame('2026-07-15 19:47:36+00:00', $utc->now()->format('Y-m-d H:i:sP'));
+        self::assertSame($clock->now()->getTimestamp(), $utc->now()->getTimestamp());
+
+        $clock->advance('+1 hour');
+        self::assertSame('2026-07-15 22:47:36+02:00', $clock->now()->format('Y-m-d H:i:sP'));
+        self::assertSame('2026-07-15 19:47:36+00:00', $utc->now()->format('Y-m-d H:i:sP'));
+
+        $midnight = FrozenClock::at(2026, 7, 15, timezone: 'UTC');
+        self::assertSame('2026-07-15 00:00:00.000000', $midnight->now()->format('Y-m-d H:i:s.u'));
+        self::assertSame('Asia/Tokyo', FrozenClock::atNow('Asia/Tokyo')->timezone->getName());
+    }
+
+    #[DataProvider('factories')]
+    public function testWarningsFromInvalidCalendarDatesAreNotNormalizedByParsing(bool $frozen): void
+    {
+        $factory = $this->factory($frozen);
+        foreach ([
+            fn () => $factory->parse('2026-02-30'),
+            fn () => $factory->fromFormat('!Y-m-d', '2026-02-30'),
+        ] as $call) {
+            $caught = null;
+            try {
+                $call();
+            } catch (DateTimeParseException $failure) {
+                $caught = $failure;
+            }
+            self::assertInstanceOf(DateTimeParseException::class, $caught);
+            self::assertSame('2026-02-30', $caught->input);
+            self::assertGreaterThan(0, $caught->context['warning_count']);
+        }
+    }
+
+    public function testInvalidFrozenInputLeavesPreviousInstantAndTimezoneUnchanged(): void
+    {
+        $clock = new FrozenClock('2026-01-01 12:34:56', 'Europe/Stockholm');
+        $original = $clock->now();
+        foreach ([
+            fn () => new FrozenClock('2026-02-30', 'UTC'),
+            fn () => FrozenClock::atDate(2026, 2, 30, 'UTC'),
+            fn () => $clock->freeze('2026-02-30'),
+        ] as $call) {
+            $caught = null;
+            try {
+                $call();
+            } catch (DateTimeParseException $failure) {
+                $caught = $failure;
+            }
+            self::assertInstanceOf(DateTimeParseException::class, $caught);
+            self::assertGreaterThan(0, $caught->context['warning_count']);
+            self::assertEquals($original, $clock->now());
+            self::assertSame('Europe/Stockholm', $clock->timezone->getName());
+        }
+    }
+
+    public function testPublicExceptionDiagnosticsPreserveInputFormatAndExplicitMessage(): void
+    {
+        $cause = new \ValueError('native failure');
+        $input = '2026-02-30';
+        $exception = new DateTimeParseException($input, 'Y-m-d', ['type' => 'test'], previous: $cause);
+        self::assertSame($input, $exception->input);
+        self::assertSame('Y-m-d', $exception->format);
+        self::assertSame(['type' => 'test'], $exception->context);
+        self::assertSame($cause, $exception->getPrevious());
+        self::assertStringContainsString($input, $exception->getMessage());
+        self::assertStringContainsString('Y-m-d', $exception->getMessage());
+
+        $custom = new DateTimeParseException($input, message: 'Application diagnostic');
+        self::assertSame('Application diagnostic', $custom->getMessage());
+
+        try {
+            DateTimeFactory::inTimezone('Not/A_Timezone');
+        } catch (InvalidTimezoneException $failure) {
+            self::assertSame('Not/A_Timezone', $failure->timezone);
+            self::assertNotNull($failure->getPrevious());
+            self::assertStringContainsString('Not/A_Timezone', $failure->getMessage());
+            return;
+        }
+        self::fail('Invalid timezone was accepted.');
+    }
+}

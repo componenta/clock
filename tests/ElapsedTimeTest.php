@@ -74,12 +74,14 @@ final class ElapsedTimeTest extends TestCase
         self::assertSame(10, $watch->elapsedNanoseconds());
         foreach ([109, 99, -1, INF, NAN] as $reading) {
             $source->reading = $reading;
+            $caught = null;
             try {
                 $watch->stop();
-                self::fail('Invalid reading stopped the stopwatch.');
-            } catch (RuntimeException) {
-                self::assertTrue($watch->isRunning);
+            } catch (RuntimeException $failure) {
+                $caught = $failure;
             }
+            self::assertInstanceOf(RuntimeException::class, $caught);
+            self::assertTrue($watch->isRunning);
         }
         $source->error = new RuntimeException('clock unavailable');
         try {

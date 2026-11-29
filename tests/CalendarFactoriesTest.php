@@ -82,7 +82,7 @@ final class CalendarFactoriesTest extends TestCase
         $now->__construct('2040-01-01');
         self::assertSame('2026-03-29', $source->instant->format('Y-m-d'));
         self::assertSame(1, $source->reads);
-        self::assertSame('2026-03-29 00:00:00+01:00', $factory->today()->format('Y-m-d H:i:sP'));
+        self::assertSame('2026-03-29 00:00:00.000000+01:00', $factory->today()->format('Y-m-d H:i:s.uP'));
         self::assertSame('2026-03-30 00:00:00+02:00', $factory->tomorrow()->format('Y-m-d H:i:sP'));
         self::assertSame('2026-03-28 00:00:00+01:00', $factory->yesterday()->format('Y-m-d H:i:sP'));
         self::assertSame(4, $source->reads);

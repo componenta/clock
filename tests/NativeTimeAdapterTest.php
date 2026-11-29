@@ -91,12 +91,14 @@ final class NativeTimeAdapterTest extends TestCase
         self::assertSame([[2, 0]], NativeTimeFunctions::$sleepCalls);
 
         NativeTimeFunctions::$sleepResult = false;
+        $caught = null;
         try {
             $sleeper->sleepMicroseconds(500000);
-            self::fail('Native sleep failure was ignored.');
-        } catch (RuntimeException) {
-            self::assertSame([[2, 0], [0, 500000000]], NativeTimeFunctions::$sleepCalls);
+        } catch (RuntimeException $failure) {
+            $caught = $failure;
         }
+        self::assertInstanceOf(RuntimeException::class, $caught);
+        self::assertSame([[2, 0], [0, 500000000]], NativeTimeFunctions::$sleepCalls);
 
         NativeTimeFunctions::$sleepResult = true;
         $sleeper->sleepMicroseconds(1);
