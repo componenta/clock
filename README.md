@@ -131,10 +131,10 @@ The `FrozenClock::$frozen` property also returns an independent snapshot; mutate
 | `Stopwatch::elapsedNanoseconds(): int\|float` | Current elapsed duration, frozen after stop. |
 | `Stopwatch::stop(): int\|float` | Capture the final duration once; repeated calls return the same value without reading the source. |
 | `Stopwatch::$isRunning` | Read-only lifecycle flag, no source read. |
-| `Deadline::after(int $durationNanoseconds, MonotonicClockInterface $clock = new MonotonicClock())` | Start a non-negative time budget; zero is already expired. |
+| `Deadline::after(int|float $durationNanoseconds, MonotonicClockInterface $clock = new MonotonicClock())` | Start a non-negative time budget; zero is already expired. |
 | `Deadline::remainingNanoseconds(): int\|float` / `isExpired(): bool` | Sample the remaining budget, clamped to zero at expiry. |
 
-Both retain the same monotonic source. They never add an interval to an absolute tick, avoiding overflow near PHP_INT_MAX. Float readings are approximate. Invalid or backward observed readings raise RuntimeException; source exceptions propagate unchanged. A failed stop does not stop the stopwatch. Share one Deadline across successive operations to implement a time budget; no second TimeBudget class is needed. These classes do not wait or cancel work.
+Both retain the same monotonic source. They never add an interval to an absolute tick, avoiding overflow near PHP_INT_MAX. Float readings or budgets are approximate. Durations above the native integer range may be supplied as finite floats. Invalid or backward observed readings raise RuntimeException; source exceptions propagate unchanged. A failed stop does not stop the stopwatch. Share one Deadline across successive operations to implement a time budget; no second TimeBudget class is needed. These classes do not wait or cancel work.
 
 ### Waiting
 

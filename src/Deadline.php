@@ -9,23 +9,24 @@ use InvalidArgumentException;
 /** A non-resettable monotonic time budget starting at creation. */
 final readonly class Deadline
 {
-    private function __construct(private int $durationNanoseconds, private Stopwatch $stopwatch)
+    private function __construct(private int|float $durationNanoseconds, private Stopwatch $stopwatch)
     {
     }
 
     /**
      * Capture the starting reading after validating the duration.
-     * A zero duration is already expired.
+     * A zero duration is already expired. Integer budgets are exact;
+     * float budgets allow large durations on 32-bit platforms, with native precision.
      *
-     * @throws InvalidArgumentException For a negative duration.
+     * @throws InvalidArgumentException For a negative or non-finite duration.
      * @throws \RuntimeException If the clock cannot produce a valid reading.
      */
     public static function after(
-        int $durationNanoseconds,
+        int|float $durationNanoseconds,
         MonotonicClockInterface $clock = new MonotonicClock(),
     ): self {
-        if ($durationNanoseconds < 0) {
-            throw new InvalidArgumentException('Deadline duration must be non-negative.');
+        if ($durationNanoseconds < 0 || !is_finite($durationNanoseconds)) {
+            throw new InvalidArgumentException('Deadline duration must be finite and non-negative.');
         }
 
         return new self($durationNanoseconds, new Stopwatch($clock));

@@ -148,6 +148,43 @@ final class ElapsedTimeTest extends TestCase
         self::assertSame(0, $deadline->remainingNanoseconds());
     }
 
+    public function testLargeFloatBudgetSupportsDurationsOutside32BitIntegerRange(): void
+    {
+        $source = new class implements MonotonicClockInterface {
+            public float $reading = 1_000_000_000.0;
+            public function nowNanoseconds(): float
+            {
+                return $this->reading;
+            }
+        };
+        $deadline = Deadline::after(60_000_000_000.0, $source);
+        self::assertSame(60_000_000_000.0, $deadline->remainingNanoseconds());
+        $source->reading = 31_000_000_000.0;
+        self::assertSame(30_000_000_000.0, $deadline->remainingNanoseconds());
+        $source->reading = 61_000_000_000.0;
+        self::assertSame(0, $deadline->remainingNanoseconds());
+        self::assertTrue($deadline->isExpired());
+    }
+
+    public function testNonFiniteBudgetIsRejectedBeforeClockRead(): void
+    {
+        $source = new class implements MonotonicClockInterface {
+            public function nowNanoseconds(): int
+            {
+                throw new LogicException('The clock must not be read.');
+            }
+        };
+        foreach ([NAN, INF, -INF] as $duration) {
+            $caught = null;
+            try {
+                Deadline::after($duration, $source);
+            } catch (InvalidArgumentException $failure) {
+                $caught = $failure;
+            }
+            self::assertInstanceOf(InvalidArgumentException::class, $caught);
+        }
+    }
+
     public function testNegativeBudgetRejectedBeforeClockRead(): void
     {
         $source = new class implements MonotonicClockInterface {
