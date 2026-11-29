@@ -61,6 +61,12 @@ final class Deadline
         return $this->lastRemaining = is_float($this->durationNanoseconds) ? (float) $remaining : $remaining;
     }
 
+    /** Clone the sampling state, retaining the live source and current budget. */
+    public function __clone()
+    {
+        $this->interval = clone $this->interval;
+    }
+
     /** Read the same budget; true at the inclusive expiration boundary. */
     public function isExpired(): bool
     {

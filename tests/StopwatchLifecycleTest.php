@@ -121,4 +121,75 @@ final class StopwatchLifecycleTest extends TestCase
         self::assertSame(10, $deadline->remainingNanoseconds());
         self::assertFalse($deadline->isExpired());
     }
+
+
+    public function testDeadlineCloneIsRejectedDuringSamplingAndRecovers(): void
+    {
+        $source = new class implements MonotonicClockInterface {
+            public int $reads = 0;
+
+            public function nowNanoseconds(): int
+            {
+                if (++$this->reads === 2) {
+                    Fiber::suspend('sampling');
+                }
+
+                return $this->reads === 1 ? 100 : 120;
+            }
+        };
+        $deadline = Deadline::after(30, $source);
+        $fiber = new Fiber($deadline->remainingNanoseconds(...));
+        self::assertSame('sampling', $fiber->start());
+        try {
+            $caught = null;
+            try {
+                clone $deadline;
+            } catch (LogicException $error) {
+                $caught = $error;
+            }
+            self::assertInstanceOf(LogicException::class, $caught);
+            self::assertSame(2, $source->reads);
+        } finally {
+            $fiber->resume();
+        }
+
+        self::assertSame(10, $fiber->getReturn());
+        $copy = clone $deadline;
+        self::assertSame(10, $copy->remainingNanoseconds());
+        self::assertSame(3, $source->reads);
+    }
+
+    public function testDeadlineClonesHaveIndependentSamplingState(): void
+    {
+        // This source supports overlapping reads and returns the same valid
+        // monotonic tick to both. Cloning must not share a reader's busy flag.
+        $source = new class implements MonotonicClockInterface {
+            public int $reads = 0;
+            public int $tick = 100;
+
+            public function nowNanoseconds(): int
+            {
+                if (++$this->reads === 2) {
+                    Fiber::suspend('sampling');
+                }
+
+                return $this->tick;
+            }
+        };
+        $deadline = Deadline::after(30, $source);
+        $copy = clone $deadline;
+        $source->tick = 110;
+        $fiber = new Fiber($deadline->remainingNanoseconds(...));
+        self::assertSame('sampling', $fiber->start());
+        try {
+            self::assertSame(20, $copy->remainingNanoseconds());
+        } finally {
+            $fiber->resume();
+        }
+
+        self::assertSame(20, $fiber->getReturn());
+        $source->tick = 130;
+        self::assertTrue($deadline->isExpired());
+        self::assertTrue($copy->isExpired());
+    }
 }
