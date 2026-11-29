@@ -319,4 +319,29 @@ final class MonotonicPrecisionTest extends TestCase
         self::assertSame(4503599627370495.5, Deadline::after(4503599627370495.5, $source)->remainingNanoseconds());
         self::assertSame(0, Deadline::after(0.0, $source)->remainingNanoseconds());
     }
+
+    public function testFractionalReadingJustBelowExclusiveIntegerLimitDoesNotTriggerCastWarning(): void
+    {
+        if (PHP_INT_SIZE !== 4) {
+            self::markTestSkipped('Only 32-bit integers have a fractional float immediately above PHP_INT_MAX.');
+        }
+
+        $source = new class implements MonotonicClockInterface {
+            public int|float $tick = PHP_INT_MAX;
+            public function nowNanoseconds(): int|float { return $this->tick; }
+        };
+        $watch = new Stopwatch($source);
+        $deadline = Deadline::after(1, $source);
+
+        // Largest binary64 value below 2^31. Its floor is PHP_INT_MAX.
+        $source->tick = 2147483647.9999998;
+        self::assertSame(1.0 - 2.0 ** -22, $watch->elapsedNanoseconds());
+        self::assertSame(2.0 ** -22, $deadline->remainingNanoseconds());
+        self::assertFalse($deadline->isExpired());
+
+        $source->tick = 2147483648.0;
+        self::assertTrue($deadline->isExpired());
+        $source->tick = 4294967295.5;
+        self::assertSame(2147483648.5, $watch->stop());
+    }
 }

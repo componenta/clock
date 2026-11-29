@@ -41,8 +41,8 @@ final class NanosecondArithmetic
                 // avoids cancellation when the earlier tick is near INT_MAX.
                 $excess = $later - self::INT_LIMIT;
                 $headroom = PHP_INT_MAX - $earlier;
-                if ($excess < self::INT_LIMIT && (int) $excess < $earlier) {
-                    $whole = (int) $excess;
+                if ($excess < self::INT_LIMIT && (int) floor($excess) < $earlier) {
+                    $whole = (int) floor($excess);
                     $difference = $headroom + 1 + $whole;
                     $fraction = $excess - $whole;
 
@@ -52,13 +52,15 @@ final class NanosecondArithmetic
                 return $excess + ($headroom + 1.0);
             }
 
-            $whole = (int) $later;
+            // PHP 8.5 warns when the original fractional float is above
+            // PHP_INT_MAX, even if truncation would produce a valid integer.
+            $whole = (int) floor($later);
             return ($whole - $earlier) + ($later - $whole);
         }
 
         if (is_int($later) && is_float($earlier)) {
             // The ordered earlier reading necessarily fits the integer range.
-            $whole = (int) $earlier;
+            $whole = (int) floor($earlier);
             return ($later - $whole) - ($earlier - $whole);
         }
 
