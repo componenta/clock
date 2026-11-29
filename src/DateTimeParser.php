@@ -136,7 +136,7 @@ final class DateTimeParser
         }
         // Exact round-trip includes the absolute timestamp when U is present.
         // The local representation alone need not identify a unique instant.
-        return $hasTimestamp || self::isUnambiguous($date) ? $date : null;
+        return $hasTimestamp || self::isUnambiguous($date, $format) ? $date : null;
     }
 
     private static function hasParseErrors(): bool
@@ -145,7 +145,7 @@ final class DateTimeParser
         return DateTimeImmutable::getLastErrors() !== false;
     }
 
-    private static function isUnambiguous(DateTimeImmutable $date): bool
+    private static function isUnambiguous(DateTimeImmutable $date, ?string $format = null): bool
     {
         $transitions = TimezoneTransitions::around($date, 172800, 172800);
         if ($transitions === null) {
@@ -165,7 +165,23 @@ final class DateTimeParser
                 $distance = $timestamp - $transition['ts'];
                 if (($offset === $previous && $distance >= -$delta && $distance < 0)
                     || ($offset === $next && $distance >= 0 && $distance < $delta)) {
-                    return false;
+                    if ($format === null) {
+                        return false;
+                    }
+
+                    // A named-zone format may also identify the offset or
+                    // abbreviation. Compare the other occurrence, including
+                    // its microseconds: historical offsets can differ by
+                    // seconds yet have the same formatted minute offset.
+                    $alternateTimestamp = $offset === $previous ? $timestamp + $delta : $timestamp - $delta;
+                    $alternate = DateTimeImmutable::createFromFormat(
+                        'U u',
+                        sprintf('%d %s', $alternateTimestamp, $date->format('u')),
+                    );
+                    if ($alternate === false
+                        || $alternate->setTimezone($date->getTimezone())->format($format) === $date->format($format)) {
+                        return false;
+                    }
                 }
             }
             $previous = $next;

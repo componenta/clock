@@ -221,4 +221,44 @@ final class DateTimeParserContractTest extends TestCase
         self::assertSame(1792891800, DateTimeParser::tryParseFormat('U', '1792891800', $zone)?->getTimestamp());
         self::assertSame(1792895400, DateTimeParser::tryParseFormat('Y-m-d H:i:s e', '2026-10-25 02:30:00 Europe/London', $zone)?->getTimestamp());
     }
+
+
+    public function testFormattedOverlapCanBeDisambiguatedByActualOffsetOrAbbreviation(): void
+    {
+        $zone = new DateTimeZone('UTC');
+        // Native parsing chooses the later occurrence in London and the
+        // earlier occurrence in New York. Both are distinguishable by offset.
+        $cases = [
+            ['Y-m-d H:i:s.u P e', '2026-10-25 01:30:00.654321 +00:00 Europe/London', 1792891800, 0, 'Europe/London'],
+            ['Y-m-d H:i:s.u O e', '2026-10-25 01:30:00.654321 +0000 Europe/London', 1792891800, 0, 'Europe/London'],
+            ['Y-m-d H:i:s.u T e', '2026-10-25 01:30:00.654321 GMT Europe/London', 1792891800, 0, 'Europe/London'],
+            ['Y-m-d H:i:s.u P e', '2025-11-02 01:30:00.654321 -04:00 America/New_York', 1762061400, -14400, 'America/New_York'],
+        ];
+        foreach ($cases as [$format, $value, $timestamp, $offset, $timezone]) {
+            $actual = DateTimeParser::tryParseFormat($format, $value, $zone);
+            self::assertInstanceOf(DateTimeImmutable::class, $actual);
+            self::assertSame($timestamp, $actual->getTimestamp());
+            self::assertSame('654321', $actual->format('u'));
+            self::assertSame($offset, $actual->getOffset());
+            self::assertSame($timezone, $actual->getTimezone()->getName());
+        }
+
+        self::assertNull(DateTimeParser::tryParseFormat('Y-m-d H:i:s.u e', '2026-10-25 01:30:00.654321 Europe/London', $zone));
+        self::assertNull(DateTimeParser::tryParseFormat('Y-m-d H:i:s.u \P e', '2026-10-25 01:30:00.654321 P Europe/London', $zone));
+        self::assertNull(DateTimeParser::tryParseFormat('Y-m-d H:i:s.u P e', '2026-10-25 01:30:00.654321 +03:00 Europe/London', $zone));
+    }
+
+    public function testMinuteOffsetCannotDisambiguateHistoricalSecondsLevelOverlap(): void
+    {
+        if (PHP_INT_SIZE !== 8) {
+            self::markTestSkipped('Historical date is outside the 32-bit timestamp range.');
+        }
+
+        // Stockholm moved from +01:00:14 to +01:00 on 1899-12-31.
+        // P cannot distinguish the two occurrences of 23:59:50.
+        $zone = new DateTimeZone('UTC');
+        $format = 'Y-m-d H:i:s.u P e';
+        $value = '1899-12-31 23:59:50.654321 +01:00 Europe/Stockholm';
+        self::assertNull(DateTimeParser::tryParseFormat($format, $value, $zone));
+    }
 }
