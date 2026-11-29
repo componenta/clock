@@ -24,6 +24,26 @@ trait CreatesDateTimeImmutable
         get => clone $this->resolvedTimezone;
     }
 
+    /**
+     * Apply PHP's relative-date grammar, rejecting invalid input and preserving
+     * the configured timezone even for absolute timestamp modifiers.
+     */
+    private function modifyDateTime(DateTimeImmutable $reference, string $modifier): DateTimeImmutable
+    {
+        try {
+            $result = $reference->modify($modifier);
+        } catch (\DateMalformedStringException $failure) {
+            throw DateTimeParseException::invalidModifier($modifier, $failure);
+        }
+
+        $errors = DateTimeImmutable::getLastErrors();
+        if ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0)) {
+            throw DateTimeParseException::invalidModifier($modifier);
+        }
+
+        return $result->setTimezone($this->resolvedTimezone);
+    }
+
     public function fromTimestamp(int $timestamp): DateTimeImmutable
     {
         return new DateTimeImmutable("@$timestamp")->setTimezone($this->resolvedTimezone);

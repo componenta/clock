@@ -78,13 +78,14 @@ final class DateTimeParseException extends InvalidArgumentException
         );
     }
 
-    public static function invalidModifier(string $modifier): self
+    public static function invalidModifier(string $modifier, ?Throwable $previous = null): self
     {
         return new self(
             input: $modifier,
             format: null,
             context: ['type' => 'relative_modifier'],
             message: sprintf("Invalid relative datetime modifier '%s'", $modifier),
+            previous: $previous,
         );
     }
 

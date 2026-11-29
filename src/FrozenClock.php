@@ -131,13 +131,7 @@ final class FrozenClock implements DateTimeFactoryInterface
      */
     public function advance(string $modifier): void
     {
-        try {
-            $result = $this->frozenAt->modify($modifier);
-        } catch (Exception) {
-            throw DateTimeParseException::invalidModifier($modifier);
-        }
-
-        $this->frozenAt = $result;
+        $this->frozenAt = $this->modifyDateTime($this->frozenAt, $modifier);
     }
 
     /**
@@ -179,22 +173,16 @@ final class FrozenClock implements DateTimeFactoryInterface
 
     public function tomorrow(): DateTimeImmutable
     {
-        return $this->today()->modify('+1 day');
+        return $this->frozenAt->modify('tomorrow');
     }
 
     public function yesterday(): DateTimeImmutable
     {
-        return $this->today()->modify('-1 day');
+        return $this->frozenAt->modify('yesterday');
     }
 
     public function relative(string $modifier): DateTimeImmutable
     {
-        try {
-            $result = $this->frozenAt->modify($modifier);
-        } catch (\Throwable) {
-            throw DateTimeParseException::invalidModifier($modifier);
-        }
-
-        return $result;
+        return $this->modifyDateTime($this->frozenAt, $modifier);
     }
 }

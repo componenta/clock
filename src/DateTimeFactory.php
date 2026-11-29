@@ -4,14 +4,11 @@ declare(strict_types=1);
 
 namespace Componenta\Clock;
 
-use Componenta\Clock\Exception\DateTimeParseException;
 use Componenta\Clock\Exception\InvalidTimezoneException;
 use Componenta\Clock\Trait\CreatesDateTimeImmutable;
 use Componenta\Clock\Trait\ResolvesTimezone;
 use DateTimeImmutable;
-use DateTimeInterface;
 use DateTimeZone;
-use Exception;
 
 /**
  * Default implementation of DateTimeFactoryInterface.
@@ -64,26 +61,16 @@ final class DateTimeFactory implements DateTimeFactoryInterface
 
     public function tomorrow(): DateTimeImmutable
     {
-        return $this->today()->modify('+1 day');
+        return $this->now()->modify('tomorrow');
     }
 
     public function yesterday(): DateTimeImmutable
     {
-        return $this->today()->modify('-1 day');
-    }
-
-    public function fromInterface(DateTimeInterface $datetime): DateTimeImmutable
-    {
-        return DateTimeImmutable::createFromInterface($datetime)
-            ->setTimezone($this->resolvedTimezone);
+        return $this->now()->modify('yesterday');
     }
 
     public function relative(string $modifier): DateTimeImmutable
     {
-        try {
-            return $this->now()->modify($modifier);
-        } catch (Exception) {
-            throw DateTimeParseException::invalidModifier($modifier);
-        }
+        return $this->modifyDateTime($this->now(), $modifier);
     }
 }

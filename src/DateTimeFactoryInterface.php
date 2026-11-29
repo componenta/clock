@@ -113,6 +113,10 @@ interface DateTimeFactoryInterface extends ClockInterface
     /**
      * Creates a datetime relative to now using a modifier string.
      *
+     * Uses PHP's relative date grammar and rejects parser warnings/errors.
+     * Calendar arithmetic follows PHP normalization (e.g. '+1 month').
+     * The result is always converted to the configured timezone.
+     *
      * @param string $modifier A relative datetime modifier (e.g., '+1 day', 'next monday')
      *
      * @throws Exception\DateTimeParseException When modifier is invalid
