@@ -6,10 +6,10 @@
     "require": {
         "php": "^8.4",
         "ext-mbstring": "*",
-        "componenta/config": "^3.0 || ^4.0",
         "psr/clock": "^1.0"
     },
     "require-dev": {
+        "componenta/config": "^3.0 || ^4.0",
         "phpunit/phpunit": "^12.0"
     },
     "autoload": {
@@ -35,9 +35,12 @@
             ]
         },
         "branch-alias": {
-            "dev-main": "1.2.x-dev"
+            "dev-refactor/monotonic-standalone-clock-2026-11-29": "2.0.x-dev"
         }
     },
     "minimum-stability": "stable",
-    "prefer-stable": true
+    "prefer-stable": true,
+    "suggest": {
+        "componenta/config": "Required only for Componenta ConfigProvider and DI integration (^3.0 or ^4.0)."
+    }
 }

@@ -14,7 +14,7 @@ When `componenta/composer-plugin` is installed, the provider is added to the gen
 ## Requirements
 
 - PHP 8.4+ with `mbstring`
-- Componenta Config 3 or 4
+- Componenta Config 3 or 4 only when using ConfigProvider (install explicitly)
 - `psr/clock`
 
 ## Related Packages
@@ -32,6 +32,7 @@ When `componenta/composer-plugin` is installed, the provider is added to the gen
 - `DateTimeFactoryInterface`: PSR-20 clock plus date creation methods.
 - `DateTimeFactory`: production datetime factory with timezone support.
 - `FrozenClock`: deterministic test clock and factory.
+- `MonotonicClockInterface`, `MonotonicClock`, `ManualMonotonicClock`: elapsed-time sources independent of PSR-20.
 - Typed exceptions for invalid timezones and datetime parsing failures.
 
 ## DateTimeFactory
@@ -83,3 +84,18 @@ $clock->freeze('2026-06-10 09:00:00');
 - `DateTimeFactory::class` factory
 - `Psr\Clock\ClockInterface` alias to `DateTimeFactoryInterface`
 - `DateTimeFactoryInterface` alias to `DateTimeFactory`
+
+## Monotonic time
+
+| Signature | Contract |
+|---|---|
+| `MonotonicClockInterface::nowNanoseconds(): int\|float` | Non-negative, finite, non-decreasing reading from the same clock source. Origin unspecified. |
+| `new MonotonicClock()` | Native `hrtime(true)` source; exact integers on 64-bit PHP, approximate floating-point nanoseconds on 32-bit PHP. An unavailable clock raises `RuntimeException`. |
+| `new ManualMonotonicClock(int $nanoseconds = 0)` | Deterministic integer clock. Initial reading must be non-negative. |
+| `ManualMonotonicClock::advance(int $nanoseconds): void` | Advance by a non-negative duration; reject overflow and negative values without changing the reading. |
+
+Subtract readings from the same source to measure elapsed time. Do not serialize readings as wall-clock timestamps, compare unrelated clocks, or assume that every successive read is strictly greater. Do not use a frozen/manual clock for a real blocking wait unless the caller explicitly advances it. DI registers `MonotonicClockInterface` independently of PSR-20.
+
+### Installation compatibility
+
+This development branch prepares a version 2 release: `componenta/config` is optional at runtime. Applications that use `ConfigProvider` must explicitly require Config 3 or 4. The existing 1.x line retains its original installation contract. Calendar-time behavior and PSR-20 aliases are unchanged.

@@ -19,6 +19,10 @@ final class ConfigProviderTest extends TestCase
         $dependencies = $config[ConfigKey::DEPENDENCIES];
 
         self::assertArrayHasKey(DateTimeFactory::class, $dependencies[ConfigKey::FACTORIES]);
+        self::assertArrayHasKey(\Componenta\Clock\MonotonicClock::class, $dependencies[ConfigKey::FACTORIES]);
+        self::assertSame(\Componenta\Clock\MonotonicClock::class, $dependencies[ConfigKey::ALIASES][\Componenta\Clock\MonotonicClockInterface::class]);
+        $clock = $dependencies[ConfigKey::FACTORIES][\Componenta\Clock\MonotonicClock::class]();
+        self::assertInstanceOf(\Componenta\Clock\MonotonicClockInterface::class, $clock);
         self::assertSame(DateTimeFactoryInterface::class, $dependencies[ConfigKey::ALIASES][ClockInterface::class]);
         self::assertSame(DateTimeFactory::class, $dependencies[ConfigKey::ALIASES][DateTimeFactoryInterface::class]);
     }
