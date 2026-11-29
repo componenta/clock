@@ -5,16 +5,24 @@ declare(strict_types=1);
 namespace Componenta\Clock;
 
 use InvalidArgumentException;
+use LogicException;
 use OverflowException;
 
 /** Explicitly advanced, deterministic monotonic clock for tests and simulations. */
 final class ManualMonotonicClock implements MonotonicClockInterface
 {
-    public function __construct(private int $nanoseconds = 0)
+    private int $nanoseconds;
+
+    public function __construct(int $nanoseconds = 0)
     {
+        if (isset($this->nanoseconds)) {
+            throw new LogicException('The monotonic clock is already initialized.');
+        }
+
         if ($nanoseconds < 0) {
             throw new InvalidArgumentException('A monotonic reading must be non-negative.');
         }
+        $this->nanoseconds = $nanoseconds;
     }
 
     public function nowNanoseconds(): int

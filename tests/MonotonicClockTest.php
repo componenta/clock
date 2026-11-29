@@ -50,6 +50,22 @@ final class MonotonicClockTest extends TestCase
         self::assertSame(17, $other->nowNanoseconds());
     }
 
+    public function testExplicitConstructorRecallCannotResetOrCorruptAClock(): void
+    {
+        $clock = new ManualMonotonicClock(10);
+        $clock->advance(5);
+        foreach ([0, -1, 100] as $reading) {
+            try {
+                $clock->__construct($reading);
+                self::fail('Reinitialization was accepted.');
+            } catch (\LogicException) {
+                self::assertSame(15, $clock->nowNanoseconds());
+            }
+        }
+        $clock->advance(2);
+        self::assertSame(17, $clock->nowNanoseconds());
+    }
+
     public function testNegativeInitialReadingIsRejected(): void
     {
         $this->expectException(InvalidArgumentException::class);
