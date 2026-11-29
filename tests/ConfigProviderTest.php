@@ -25,6 +25,10 @@ final class ConfigProviderTest extends TestCase
         self::assertInstanceOf(\Componenta\Clock\MonotonicClockInterface::class, $clock);
         self::assertSame(DateTimeFactoryInterface::class, $dependencies[ConfigKey::ALIASES][ClockInterface::class]);
         self::assertSame(DateTimeFactory::class, $dependencies[ConfigKey::ALIASES][DateTimeFactoryInterface::class]);
+        self::assertSame(DateTimeFactoryInterface::class, $dependencies[ConfigKey::ALIASES][\Componenta\Clock\CalendarInterface::class]);
+        self::assertSame(\Componenta\Clock\NativeSleeper::class, $dependencies[ConfigKey::ALIASES][\Componenta\Clock\SleeperInterface::class]);
+        $sleeper = $dependencies[ConfigKey::FACTORIES][\Componenta\Clock\NativeSleeper::class]();
+        self::assertInstanceOf(\Componenta\Clock\SleeperInterface::class, $sleeper);
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('runtimeEnvironments')]

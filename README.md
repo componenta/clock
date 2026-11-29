@@ -135,3 +135,13 @@ The `FrozenClock::$frozen` property also returns an independent snapshot; mutate
 | `Deadline::remainingNanoseconds(): int\|float` / `isExpired(): bool` | Sample the remaining budget, clamped to zero at expiry. |
 
 Both retain the same monotonic source. They never add an interval to an absolute tick, avoiding overflow near PHP_INT_MAX. Float readings are approximate. Invalid or backward observed readings raise RuntimeException; source exceptions propagate unchanged. A failed stop does not stop the stopwatch. Share one Deadline across successive operations to implement a time budget; no second TimeBudget class is needed. These classes do not wait or cancel work.
+
+### Waiting
+
+| Signature | Behavior |
+|---|---|
+| `SleeperInterface::sleepMicroseconds(int $microseconds): void` | Non-negative microseconds; zero is a no-op. Native interruption can return early. |
+| `NativeSleeper` | One native `time_nanosleep()` call, splitting seconds and nanoseconds safely; no automatic repeat after a signal. |
+| `ManualSleeper(ManualMonotonicClock $clock)` | Advance the shared clock by the exact duration; no blocking. Overflow is rejected without changing the clock. |
+
+A consumer must recheck a monotonic Deadline after an interruptible wait. The DI provider registers CalendarInterface through DateTimeFactoryInterface and SleeperInterface through NativeSleeper. TimezoneAwareInterface has no global alias because several distinct roles implement it.
