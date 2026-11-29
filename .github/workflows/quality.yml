@@ -82,28 +82,36 @@ jobs:
           php-version: ${{ matrix.php }}
           coverage: none
           tools: composer:v2
-      - name: Build an actual i386 PHP test environment
+
+      - name: Prepare PHPUnit dependencies on the host
         run: |
-          docker build --platform linux/386 --build-arg PHP_VERSION="${{ matrix.php }}" -t clock-i386 - <<'DOCKERFILE'
-          ARG PHP_VERSION
-          FROM php:${PHP_VERSION}-cli-bookworm
-          RUN apt-get update && apt-get install -y --no-install-recommends git unzip python3 \
-              && rm -rf /var/lib/apt/lists/*
-          DOCKERFILE
-      - name: Run native 32-bit tests and independent arithmetic oracle
+          # This checkout is disposable; Infection is not used by this job.
+          composer remove --dev infection/infection --no-update --no-interaction
+          composer update --with="componenta/config:^4.0" --no-interaction --prefer-dist --no-progress
+          composer audit --no-interaction
+      - name: Pull actual i386 PHP
+        run: docker pull --platform linux/386 php:${{ matrix.php }}-cli-bookworm
+      - name: Run tests and oracle with a native 32-bit interpreter
+        env:
+          CLOCK_TEST_IMAGE: php:${{ matrix.php }}-cli-bookworm
         run: |
-          docker run --rm --platform linux/386 \
+          export CLOCK_TEST_ROOT="$PWD"
+          export CLOCK_COMPOSER="$(realpath "$(command -v composer)")"
+          mkdir -p "$RUNNER_TEMP/clock-php32"
+          cat > "$RUNNER_TEMP/clock-php32/php" <<'WRAPPER'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          exec docker run --rm -i --platform linux/386 --network none \
             --user "$(id -u):$(id -g)" \
             --env HOME=/tmp --env COMPOSER_HOME=/tmp/composer \
-            --volume "$PWD:/workspace" --workdir /workspace \
-            --volume "$(realpath "$(command -v composer)"):/usr/local/bin/composer:ro" \
-            clock-i386 sh -euc '
-              php -r "if (PHP_INT_SIZE !== 4) { throw new RuntimeException(\"Expected 32-bit PHP\"); } echo PHP_VERSION, \"; PHP_INT_SIZE=\", PHP_INT_SIZE, PHP_EOL;"
-              # Test the same runtime graph without installing the unused
-              # mutation runner on this architecture. This checkout is disposable.
-              composer remove --dev infection/infection --no-update --no-interaction
-              composer update --with="componenta/config:^4.0" --no-interaction --prefer-dist --no-progress
-              composer audit --no-interaction
-              composer test
-              python3 tools/oracle/verify.py
-            '
+            --volume "$CLOCK_TEST_ROOT:$CLOCK_TEST_ROOT" \
+            --workdir "$CLOCK_TEST_ROOT" \
+            --volume "$CLOCK_COMPOSER:/usr/local/bin/composer:ro" \
+            "$CLOCK_TEST_IMAGE" php "$@"
+          WRAPPER
+          chmod +x "$RUNNER_TEMP/clock-php32/php"
+          export PATH="$RUNNER_TEMP/clock-php32:$PATH"
+          php -r 'if (PHP_INT_SIZE !== 4) { throw new RuntimeException("Expected 32-bit PHP"); } echo PHP_VERSION, "; PHP_INT_SIZE=", PHP_INT_SIZE, PHP_EOL;'
+          php /usr/local/bin/composer check-platform-reqs
+          php vendor/bin/phpunit --configuration phpunit.xml.dist
+          python3 tools/oracle/verify.py
