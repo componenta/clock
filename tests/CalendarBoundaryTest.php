@@ -147,6 +147,21 @@ final class CalendarBoundaryTest extends TestCase
         self::assertSame($today->getTimestamp(), $clock->yesterday()->getTimestamp());
     }
 
+    public function testExtremelyLargeCalendarDatesUseNativeFallbackWithoutExtrapolatingTransitions(): void
+    {
+        if (PHP_INT_SIZE !== 8) {
+            self::markTestSkipped('This regression requires a timestamp beyond the 32-bit range.');
+        }
+
+        $source = new FrozenClock('+1000000000-10-25 12:34:56', 'Europe/Stockholm');
+        $live = DateTimeFactory::inTimezone('Europe/Stockholm', $source);
+        foreach ([$source, $live] as $calendar) {
+            self::assertSame('+1000000000-10-25 00:00:00', $calendar->today()->format('X-m-d H:i:s'));
+            self::assertSame('+1000000000-10-26 00:00:00', $calendar->tomorrow()->format('X-m-d H:i:s'));
+            self::assertSame('+1000000000-10-24 00:00:00', $calendar->yesterday()->format('X-m-d H:i:s'));
+        }
+    }
+
     public static function factories(): iterable
     {
         yield 'live' => [false];

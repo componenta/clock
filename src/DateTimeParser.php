@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Clock;
 
 use DateMalformedStringException;
-use DateRangeError;
+use Componenta\Clock\Internal\TimezoneTransitions;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
@@ -17,6 +17,8 @@ use ValueError;
  * Absolute strings use YYYY-MM-DD and ISO date/time with seconds and
  * optional 1..6 fractional digits and Z or an explicit +/-HH:MM offset.
  * Offset-less wall times are rejected in both DST gaps and overlaps.
+ * Named-zone local times require a safely inspectable transition window;
+ * fixed offsets and UTC do not require transition queries.
  */
 final class DateTimeParser
 {
@@ -55,7 +57,7 @@ final class DateTimeParser
         if ($date->format('Y-m-d H:i:s.u') !== $wall) {
             return null;
         }
-        if ($parts['offset'] === null && self::isAmbiguous($date)) {
+        if ($parts['offset'] === null && !self::isUnambiguous($date)) {
             return null;
         }
 
@@ -87,7 +89,7 @@ final class DateTimeParser
         return self::hasParseErrors() ? null : $date;
     }
 
-    /** Formats must be reversible output formats, without parser-only controls. */
+    /** Validate format controls; actual reversibility is checked per input by tryParseFormat(). */
     public static function assertFormat(string $format): void
     {
         if ($format === '' || str_contains($format, "\0")) {
@@ -120,11 +122,7 @@ final class DateTimeParser
         if ($date === false || self::hasParseErrors() || $date->format($format) !== $value) {
             return null;
         }
-        try {
-            return self::isAmbiguous($date) ? null : $date;
-        } catch (DateRangeError) {
-            return null;
-        }
+        return self::isUnambiguous($date) ? $date : null;
     }
 
     private static function hasParseErrors(): bool
@@ -133,16 +131,17 @@ final class DateTimeParser
         return $errors !== false && ($errors['warning_count'] !== 0 || $errors['error_count'] !== 0);
     }
 
-    private static function isAmbiguous(DateTimeImmutable $date): bool
+    private static function isUnambiguous(DateTimeImmutable $date): bool
     {
-        $timestamp = $date->getTimestamp();
-        $start = $timestamp < PHP_INT_MIN + 172800 ? PHP_INT_MIN : $timestamp - 172800;
-        $end = $timestamp > PHP_INT_MAX - 172800 ? PHP_INT_MAX : $timestamp + 172800;
-        $transitions = $date->getTimezone()->getTransitions($start, $end);
-        if ($transitions === false || count($transitions) < 2) {
+        $transitions = TimezoneTransitions::around($date, 172800, 172800);
+        if ($transitions === null) {
             return false;
         }
+        if (count($transitions) < 2) {
+            return true;
+        }
 
+        $timestamp = $date->getTimestamp();
         $offset = $date->getOffset();
         $previous = $transitions[0]['offset'];
         foreach (array_slice($transitions, 1) as $transition) {
@@ -152,11 +151,11 @@ final class DateTimeParser
                 $distance = $timestamp - $transition['ts'];
                 if (($offset === $previous && $distance >= -$delta && $distance < 0)
                     || ($offset === $next && $distance >= 0 && $distance < $delta)) {
-                    return true;
+                    return false;
                 }
             }
             $previous = $next;
         }
-        return false;
+        return true;
     }
 }

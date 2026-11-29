@@ -13,7 +13,8 @@ use Psr\Clock\ClockInterface;
  *
  * The beginning of a day is its earliest representable instant, including
  * repeated midnight. A fully skipped date follows native PHP normalization.
- * Outside the safe native integer timestamp range, native resolution applies.
+ * Outside civil years 1..9999 or the safe native integer timestamp range,
+ * native resolution applies.
  */
 interface CalendarInterface extends ClockInterface, TimezoneAwareInterface
 {

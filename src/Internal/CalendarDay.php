@@ -32,8 +32,8 @@ final class CalendarDay
         // Each interval returned by getTransitions has a constant UTC offset.
         // The window covers repeated dates (including historical date-line changes)
         // and midnight gaps; fixed-offset/abbreviation zones have no transitions.
-        $transitions = $timezone->getTransitions($timestamp - self::LOOKBACK_SECONDS, $timestamp + 1);
-        if ($transitions === false || count($transitions) === 1) {
+        $transitions = TimezoneTransitions::around($candidate, self::LOOKBACK_SECONDS, 1);
+        if ($transitions === null || count($transitions) < 2) {
             return $candidate;
         }
 

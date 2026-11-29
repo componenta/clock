@@ -57,6 +57,39 @@ final class DateTimeParserTest extends TestCase
         self::assertNull(DateTimeParser::tryParseRelative('tomorrow UTC', $now));
     }
 
+    public function testNativeTimestampAndExplicitOffsetsDoNotRequireTransitionQueries(): void
+    {
+        $utc = new DateTimeZone('UTC');
+        $stockholm = new DateTimeZone('Europe/Stockholm');
+        foreach ([PHP_INT_MIN, PHP_INT_MAX] as $timestamp) {
+            self::assertSame($timestamp, DateTimeParser::tryParseAbsolute($timestamp, $stockholm)?->getTimestamp());
+            self::assertSame($timestamp, DateTimeParser::tryParseFormat('U', (string) $timestamp, $utc)?->getTimestamp());
+        }
+
+        self::assertSame('0001-01-01 00:00:00', DateTimeParser::tryParseAbsolute('0001-01-01', $utc)?->format('Y-m-d H:i:s'));
+        self::assertSame('9999-12-31 23:59:59+02:00', DateTimeParser::tryParseAbsolute('9999-12-31T23:59:59+02:00', $stockholm)?->format('Y-m-d H:i:sP'));
+        self::assertSame('0001-01-01', DateTimeParser::tryParseFormat('Y-m-d', '0001-01-01', new DateTimeZone('+01:00'))?->format('Y-m-d'));
+
+        if (PHP_INT_SIZE === 4) {
+            self::assertNull(DateTimeParser::tryParseAbsolute('0001-01-01', $stockholm));
+            self::assertNull(DateTimeParser::tryParseFormat('Y-m-d', '9999-12-31', $stockholm));
+        } else {
+            self::assertNotNull(DateTimeParser::tryParseAbsolute('0001-01-01', $stockholm));
+            self::assertNotNull(DateTimeParser::tryParseFormat('Y-m-d', '9999-12-31', $stockholm));
+        }
+    }
+
+    public function testNamedZoneParsingRejectsUnboundedFutureTransitionQueries(): void
+    {
+        $format = 'X-m-d H:i:s e';
+        $input = '+1000000000-10-25 12:00:00 Europe/Stockholm';
+        self::assertNull(DateTimeParser::tryParseFormat($format, $input, new DateTimeZone('UTC')));
+
+        $format = 'X-m-d H:i:s P';
+        $input = '+1000000000-10-25 12:00:00 +02:00';
+        self::assertSame($input, DateTimeParser::tryParseFormat($format, $input, new DateTimeZone('UTC'))?->format($format));
+    }
+
     public function testFormattedParsingHasDeterministicDefaultsAndRejectsNormalization(): void
     {
         $zone = new DateTimeZone('Europe/Stockholm');
