@@ -170,3 +170,5 @@ Named-zone transition checks are bounded to civil years 1–9999 and a complete 
 | `DateTimeParser::tryParseFormat(string $format, string $value, DateTimeZone $timezone): ?DateTimeImmutable` | Native parsing with epoch defaults and exact output round trip. Unsupported or non-round-tripping inputs return null. |
 
 Invalid values return null; invalid format configuration raises InvalidArgumentException. Named-zone local times must be unambiguous in absolute and formatted parsing. Formatted parsing uses PHP's native grammar rather than the fixed ISO grammar of tryParseAbsolute. Relative expressions retain PHP's calendar arithmetic. Since PHP 8.2, getLastErrors() returns false when there are no warnings or errors, so PHP 8.4+ requires no additional count checks.
+
+A format containing an unescaped `U` token identifies an absolute instant when the exact native round trip succeeds; such inputs do not require local-time ambiguity checks. An escaped `\U` is only a literal. PHP's native parsing of combined timestamp/timezone formats must still round-trip exactly.

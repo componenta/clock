@@ -92,25 +92,37 @@ final class DateTimeParser
     /** Validate format controls; actual reversibility is checked per input by tryParseFormat(). */
     public static function assertFormat(string $format): void
     {
+        self::containsTimestampToken($format);
+    }
+
+    /** Validate controls and identify an unescaped absolute Unix timestamp token. */
+    private static function containsTimestampToken(string $format): bool
+    {
         if ($format === '' || str_contains($format, "\0")) {
             throw new InvalidArgumentException('A non-empty date format is required.');
         }
         $escaped = false;
+        $hasTimestamp = false;
         foreach (str_split($format) as $char) {
             if (!$escaped && str_contains('!|+?*#', $char)) {
                 throw new InvalidArgumentException('Date format contains a parsing-only control.');
+            }
+            if (!$escaped && $char === 'U') {
+                $hasTimestamp = true;
             }
             $escaped = !$escaped && $char === '\\';
         }
         if ($escaped) {
             throw new InvalidArgumentException('Date format ends with an incomplete escape.');
         }
+
+        return $hasTimestamp;
     }
 
     /** Exact format round trip with deterministic defaults for unspecified components. */
     public static function tryParseFormat(string $format, #[\SensitiveParameter] string $value, DateTimeZone $timezone): ?DateTimeImmutable
     {
-        self::assertFormat($format);
+        $hasTimestamp = self::containsTimestampToken($format);
         if ($value === '' || str_contains($value, "\0")) {
             return null;
         }
@@ -122,7 +134,9 @@ final class DateTimeParser
         if ($date === false || self::hasParseErrors() || $date->format($format) !== $value) {
             return null;
         }
-        return self::isUnambiguous($date) ? $date : null;
+        // Exact round-trip includes the absolute timestamp when U is present.
+        // The local representation alone need not identify a unique instant.
+        return $hasTimestamp || self::isUnambiguous($date) ? $date : null;
     }
 
     private static function hasParseErrors(): bool

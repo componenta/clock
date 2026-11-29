@@ -200,4 +200,24 @@ final class DateTimeParserContractTest extends TestCase
         }
     }
 
+
+    public function testExplicitUnixTimestampInFormatDisambiguatesNamedZoneOverlap(): void
+    {
+        $zone = new DateTimeZone('UTC');
+        // London's second 01:30 during the overlap is at 01:30 UTC.
+        // This combination round-trips in native PHP.
+        $actual = DateTimeParser::tryParseFormat('U e', '1792891800 Europe/London', $zone);
+        self::assertInstanceOf(DateTimeImmutable::class, $actual);
+        self::assertSame(1792891800, $actual->getTimestamp());
+        self::assertSame('2026-10-25 01:30:00+00:00', $actual->format('Y-m-d H:i:sP'));
+        self::assertSame('Europe/London', $actual->getTimezone()->getName());
+
+        // A non-round-tripping combination remains invalid. A literal U
+        // does not identify an instant, and offset-less local input is ambiguous.
+        self::assertNull(DateTimeParser::tryParseFormat('U e', '1792888200 Europe/London', $zone));
+        self::assertNull(DateTimeParser::tryParseFormat('Y-m-d H:i:s \U e', '2026-10-25 01:30:00 U Europe/London', $zone));
+        self::assertNull(DateTimeParser::tryParseFormat('Y-m-d H:i:s e', '2026-10-25 01:30:00 Europe/London', $zone));
+        self::assertSame(1792891800, DateTimeParser::tryParseFormat('U', '1792891800', $zone)?->getTimestamp());
+        self::assertSame(1792895400, DateTimeParser::tryParseFormat('Y-m-d H:i:s e', '2026-10-25 02:30:00 Europe/London', $zone)?->getTimestamp());
+    }
 }
