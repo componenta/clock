@@ -85,3 +85,84 @@ for index, ((left, right), line) in enumerate(zip(pairs, lines), 1):
 
 print(f'Independent nanosecond oracle: {len(pairs)} ordered pairs passed (PHP_INT_MAX={MAX})')
 print(f'  exact: {exact}; approximate: {approximate}; within one ULP of correctly rounded: {one_ulp}')
+
+
+# Public Deadline contract: test monotone sequences near arithmetic boundaries.
+# Derive the expected duration and expiration from exact rational arithmetic,
+# never from the implementation's intermediate elapsed-time representation.
+def neighbors(value):
+    floor = int(value)
+    for tick in (floor - 1, floor, floor + 1):
+        if 0 <= tick <= MAX:
+            yield tick
+    try:
+        rounded = float(value)
+    except OverflowError:
+        return
+    for tick in (math.nextafter(rounded, 0.0), rounded, math.nextafter(rounded, math.inf)):
+        if 0 <= tick and math.isfinite(tick):
+            yield tick
+
+
+def sequence(origin, duration):
+    start = Fraction(origin)
+    budget = Fraction(duration)
+    candidates = [origin]
+    for boundary in (start, budget, start * 2, budget / 2, start + budget, Fraction(MAX) + 1):
+        candidates.extend(neighbors(boundary))
+    # Keep both numeric representations of an equal tick where available.
+    unique = {(type(tick), tick) for tick in candidates if Fraction(tick) >= start}
+    ticks = [tick for _, tick in sorted(unique, key=lambda item: (Fraction(item[1]), item[0] is float))]
+    return [origin, duration, ticks]
+
+
+budgets = [sequence(origin, duration) for origin in anchors for duration in anchors]
+for _ in range(3000):
+    origin = RNG.choice(anchors + [RNG.randrange(MAX + 1)])
+    duration = RNG.choice(anchors + [RNG.randrange(MAX + 1)])
+    budgets.append(sequence(origin, duration))
+# Separate all-integer sequences demonstrate the exact integer contract.
+for _ in range(1000):
+    origin = RNG.randrange(MAX + 1)
+    duration = RNG.randrange(MAX + 1)
+    ticks = sorted({origin, MAX, min(MAX, origin + duration), min(MAX, origin + duration + 1)})
+    budgets.append([origin, duration, ticks])
+
+payload = ''.join(json.dumps(case, allow_nan=False) + '\n' for case in budgets)
+result = subprocess.run(['php', str(DRIVER.with_name('deadline-driver.php'))], input=payload, text=True, capture_output=True, timeout=60)
+if result.returncode != 0 or result.stderr:
+    raise SystemExit(f'Deadline oracle driver failed ({result.returncode}):\n{result.stderr}\nOutput tail:\n{result.stdout[-1500:]}')
+lines = result.stdout.splitlines()
+if len(lines) != len(budgets):
+    raise SystemExit(f'Expected {len(budgets)} deadline sequences; got {len(lines)}')
+
+samples = exact_samples = 0
+for index, ((origin, duration, ticks), line) in enumerate(zip(budgets, lines), 1):
+    actual = json.loads(line)
+    if len(actual) != len(ticks):
+        raise SystemExit(f'Budget {index}: incomplete sample sequence')
+    start, budget = Fraction(origin), Fraction(duration)
+    previous = budget
+    integral = type(origin) is int and type(duration) is int
+    for tick, (remaining, expired) in zip(ticks, actual):
+        samples += 1
+        integral = integral and type(tick) is int
+        expected = max(Fraction(0), budget + start - Fraction(tick))
+        value = Fraction(remaining)
+        if expired is not (expected == 0) or (value == 0) != (expected == 0):
+            raise SystemExit(f'Budget {index}: incorrect expiration for {origin!r}, {duration!r}, {tick!r}: {remaining!r}, {expired!r}')
+        if not 0 <= value <= previous:
+            raise SystemExit(f'Budget {index}: increasing or out-of-range remainder at {tick!r}: {remaining!r}')
+        if integral:
+            if value != expected or type(remaining) is not int:
+                raise SystemExit(f'Budget {index}: lost integer precision at {tick!r}: {remaining!r}')
+            exact_samples += 1
+        elif value != expected:
+            # A previous rounded remainder can conservatively cap a later
+            # value. Bound that approximation by one binary64 step.
+            rounded = float(expected)
+            if abs(value - Fraction(rounded)) > Fraction(math.ulp(rounded)):
+                raise SystemExit(f'Budget {index}: excessive floating error for {origin!r}, {duration!r}, {tick!r}: {remaining!r}, expected {expected}')
+        previous = value
+
+print(f'Independent Deadline oracle: {samples} samples across {len(budgets)} sequences passed; {exact_samples} integer-contract samples')
