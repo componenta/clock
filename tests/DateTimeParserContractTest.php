@@ -28,7 +28,8 @@ final class DateTimeParserContractTest extends TestCase
         yield 'Kathmandu quarter-hour gap' => ['Asia/Kathmandu', 504901800, 19800, 20700];
         yield 'Monrovia seconds-level gap' => ['Africa/Monrovia', 63593070, -2670, 0];
         yield 'Apia skipped date' => ['Pacific/Apia', 1325239200, -36000, 50400];
-        yield 'Havana repeated midnight' => ['America/Havana', 1793509200, -14400, -18000];
+        // Historical transition, not the cancelled November 2026 change (IANA tzdb 2026f).
+        yield 'Havana repeated midnight' => ['America/Havana', 1762059600, -14400, -18000];
     }
 
     #[DataProvider('transitions')]

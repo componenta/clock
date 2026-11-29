@@ -111,7 +111,7 @@ jobs:
           WRAPPER
           chmod +x "$RUNNER_TEMP/clock-php32/php"
           export PATH="$RUNNER_TEMP/clock-php32:$PATH"
-          php -r 'if (PHP_INT_SIZE !== 4) { throw new RuntimeException("Expected 32-bit PHP"); } echo PHP_VERSION, "; PHP_INT_SIZE=", PHP_INT_SIZE, PHP_EOL;'
+          php -r 'if (PHP_INT_SIZE !== 4) { throw new RuntimeException("Expected 32-bit PHP"); } echo PHP_VERSION, "; PHP_INT_SIZE=", PHP_INT_SIZE, "; tzdb=", timezone_version_get(), PHP_EOL;'
           php /usr/local/bin/composer check-platform-reqs
           php vendor/bin/phpunit --configuration phpunit.xml.dist
           python3 tools/oracle/verify.py
