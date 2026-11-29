@@ -145,3 +145,5 @@ Both retain the same monotonic source. They never add an interval to an absolute
 | `ManualSleeper(ManualMonotonicClock $clock)` | Advance the shared clock by the exact duration; no blocking. Overflow is rejected without changing the clock. |
 
 A consumer must recheck a monotonic Deadline after an interruptible wait. The DI provider registers CalendarInterface through DateTimeFactoryInterface and SleeperInterface through NativeSleeper. TimezoneAwareInterface has no global alias because several distinct roles implement it.
+
+A stopwatch (and its Deadline reader) does not support overlapping samples. Recursive or Fiber-overlapping reads and stops raise `LogicException`; an unsuccessful sample leaves the previous state intact. A stopwatch may be cloned between samples (sharing the source but not stop state); cloning during a suspended sample is rejected.

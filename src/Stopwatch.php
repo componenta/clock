@@ -14,6 +14,7 @@ final class Stopwatch
     private readonly int|float $startedAt;
     private int|float $lastReading;
     private int|float|null $stoppedElapsed = null;
+    private bool $reading = false;
 
     /**
      * Capture one monotonic reading. The clock is retained as a live dependency.
@@ -21,11 +22,11 @@ final class Stopwatch
      */
     public function __construct(MonotonicClockInterface $clock = new MonotonicClock())
     {
-        if (isset($this->startedAt)) {
+        if (isset($this->startedAt) || $this->reading) {
             throw new LogicException('The stopwatch is already initialized.');
         }
 
-        $reading = self::read($clock);
+        $reading = $this->read($clock);
         $this->clock = $clock;
         $this->startedAt = $reading;
         $this->lastReading = $reading;
@@ -40,6 +41,7 @@ final class Stopwatch
      * Read the elapsed nanoseconds, or the frozen result after stop.
      * A failed or regressing clock reading leaves the last valid reading unchanged.
      * @throws RuntimeException If the source returns an invalid or backward reading.
+     * @throws LogicException If another read of this stopwatch is already in progress.
      */
     public function elapsedNanoseconds(): int|float
     {
@@ -47,7 +49,7 @@ final class Stopwatch
             return $this->stoppedElapsed;
         }
 
-        $reading = self::read($this->clock);
+        $reading = $this->read($this->clock);
         if ($reading < $this->lastReading) {
             throw new RuntimeException('The monotonic clock moved backwards.');
         }
@@ -60,19 +62,37 @@ final class Stopwatch
     /**
      * Freeze and return elapsed time. Subsequent calls do not consult the source.
      * If the final read fails, the stopwatch remains running.
+     * @throws LogicException If another read is already in progress.
      */
     public function stop(): int|float
     {
         return $this->stoppedElapsed ??= $this->elapsedNanoseconds();
     }
 
-    private static function read(MonotonicClockInterface $clock): int|float
+    /** Cloning is permitted only between readings, not during a suspended read. */
+    public function __clone()
     {
-        $reading = $clock->nowNanoseconds();
-        if ($reading < 0 || !is_finite($reading)) {
-            throw new RuntimeException('Invalid monotonic clock reading.');
+        if ($this->reading) {
+            throw new LogicException('Cannot clone a stopwatch during a reading.');
+        }
+    }
+
+    private function read(MonotonicClockInterface $clock): int|float
+    {
+        if ($this->reading) {
+            throw new LogicException('A stopwatch reading is already in progress.');
         }
 
-        return $reading;
+        $this->reading = true;
+        try {
+            $reading = $clock->nowNanoseconds();
+            if ($reading < 0 || !is_finite($reading)) {
+                throw new RuntimeException('Invalid monotonic clock reading.');
+            }
+
+            return $reading;
+        } finally {
+            $this->reading = false;
+        }
     }
 }
