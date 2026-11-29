@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Componenta\Clock;
+
+use InvalidArgumentException;
+
+/** A non-resettable monotonic time budget starting at creation. */
+final readonly class Deadline
+{
+    private function __construct(private int $durationNanoseconds, private Stopwatch $stopwatch)
+    {
+    }
+
+    /**
+     * Capture the starting reading after validating the duration.
+     * A zero duration is already expired.
+     *
+     * @throws InvalidArgumentException For a negative duration.
+     * @throws \RuntimeException If the clock cannot produce a valid reading.
+     */
+    public static function after(
+        int $durationNanoseconds,
+        MonotonicClockInterface $clock = new MonotonicClock(),
+    ): self {
+        if ($durationNanoseconds < 0) {
+            throw new InvalidArgumentException('Deadline duration must be non-negative.');
+        }
+
+        return new self($durationNanoseconds, new Stopwatch($clock));
+    }
+
+    /**
+     * Remaining nanoseconds, never negative. Exactly zero at or after expiry.
+     * Uses differences rather than adding the duration to an absolute reading,
+     * so an integer clock near PHP_INT_MAX does not overflow at construction.
+     *
+     * @throws \RuntimeException If the source produces an invalid reading.
+     */
+    public function remainingNanoseconds(): int|float
+    {
+        $elapsed = $this->stopwatch->elapsedNanoseconds();
+
+        return $elapsed >= $this->durationNanoseconds ? 0 : $this->durationNanoseconds - $elapsed;
+    }
+
+    /** Read the same budget; true at the inclusive expiration boundary. */
+    public function isExpired(): bool
+    {
+        return $this->remainingNanoseconds() <= 0;
+    }
+}

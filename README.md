@@ -122,3 +122,16 @@ The `FrozenClock::$frozen` property also returns an independent snapshot; mutate
 `DateTimeFactoryInterface::createStrict(int $year, int $month, int $day, int $hour = 0, int $minute = 0, int $second = 0, int $microsecond = 0): DateTimeImmutable` rejects invalid components and nonexistent local times. Years 1–9999 are supported. Ambiguous repeated times follow PHP's native timezone resolution; use an explicit offset or a Unix timestamp when the exact occurrence is required. The existing `create()` deliberately retains PHP normalization.
 
 `OffsetClock(ClockInterface $clock, DateInterval $offset)` decorates a live PSR-20 source, applying an owned signed calendar interval in the source timezone. It reads the source once per call; mutations of the originally supplied interval do not affect the clock. A calendar-day offset can be 23 or 25 elapsed hours across DST. Use monotonic time for deadlines, not an offset wall clock.
+
+### Elapsed time and budgets
+
+| Signature | Behavior |
+|---|---|
+| `new Stopwatch(MonotonicClockInterface $clock = new MonotonicClock())` | Capture one starting reading. |
+| `Stopwatch::elapsedNanoseconds(): int\|float` | Current elapsed duration, frozen after stop. |
+| `Stopwatch::stop(): int\|float` | Capture the final duration once; repeated calls return the same value without reading the source. |
+| `Stopwatch::$isRunning` | Read-only lifecycle flag, no source read. |
+| `Deadline::after(int $durationNanoseconds, MonotonicClockInterface $clock = new MonotonicClock())` | Start a non-negative time budget; zero is already expired. |
+| `Deadline::remainingNanoseconds(): int\|float` / `isExpired(): bool` | Sample the remaining budget, clamped to zero at expiry. |
+
+Both retain the same monotonic source. They never add an interval to an absolute tick, avoiding overflow near PHP_INT_MAX. Float readings are approximate. Invalid or backward observed readings raise RuntimeException; source exceptions propagate unchanged. A failed stop does not stop the stopwatch. Share one Deadline across successive operations to implement a time budget; no second TimeBudget class is needed. These classes do not wait or cancel work.
