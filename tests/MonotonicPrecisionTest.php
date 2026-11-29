@@ -123,6 +123,47 @@ final class MonotonicPrecisionTest extends TestCase
         self::assertTrue($deadline->isExpired());
     }
 
+    public function testIntegerDeadlineExpiresOnReadingsOutsideIntegerRange(): void
+    {
+        $source = new class implements MonotonicClockInterface {
+            public int|float $tick = 0;
+            public function nowNanoseconds(): int|float { return $this->tick; }
+        };
+        $deadline = Deadline::after(PHP_INT_MAX, $source);
+        $watch = new Stopwatch($source);
+        $source->tick = PHP_INT_MAX - 1;
+        self::assertSame(1, $deadline->remainingNanoseconds());
+        self::assertFalse($deadline->isExpired());
+        $source->tick = PHP_INT_MAX + 1.0;
+        self::assertSame(0, $deadline->remainingNanoseconds());
+        self::assertTrue($deadline->isExpired());
+        self::assertEquals(PHP_INT_MAX + 1.0, $watch->elapsedNanoseconds());
+        $source->tick = PHP_FLOAT_MAX;
+        self::assertTrue($deadline->isExpired());
+        self::assertSame(PHP_FLOAT_MAX, $watch->stop());
+    }
+
+    public function testIntegerBoundaryComparisonRejectsRealBackwardReading(): void
+    {
+        $source = new class implements MonotonicClockInterface {
+            public int|float $tick = PHP_INT_MAX + 1.0;
+            public function nowNanoseconds(): int|float { return $this->tick; }
+        };
+        $watch = new Stopwatch($source);
+        $source->tick = PHP_INT_MAX;
+        $caught = null;
+        try {
+            $watch->elapsedNanoseconds();
+        } catch (RuntimeException $failure) {
+            $caught = $failure;
+        }
+        self::assertInstanceOf(RuntimeException::class, $caught);
+        $source->tick = PHP_INT_MAX + 1.0;
+        self::assertEquals(0, $watch->elapsedNanoseconds());
+        $source->tick += 4096.0;
+        self::assertEquals(4096, $watch->stop());
+    }
+
     public function testOutOfRangeReadingsDoNotOverflowOrBecomeNegative(): void
     {
         $source = new class implements MonotonicClockInterface {

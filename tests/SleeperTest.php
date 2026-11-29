@@ -70,6 +70,33 @@ final class SleeperTest extends TestCase
         self::assertSame(PHP_INT_MAX, $clock->nowNanoseconds());
     }
 
+    public function testLargestRepresentableManualSleepAndNegativeIntegerBoundary(): void
+    {
+        $clock = new ManualMonotonicClock();
+        $sleeper = new ManualSleeper($clock);
+        $caught = null;
+        try {
+            $sleeper->sleepMicroseconds(PHP_INT_MIN);
+        } catch (InvalidArgumentException $failure) {
+            $caught = $failure;
+        }
+        self::assertInstanceOf(InvalidArgumentException::class, $caught);
+        self::assertSame(0, $clock->nowNanoseconds());
+
+        $maximum = intdiv(PHP_INT_MAX, 1000);
+        $sleeper->sleepMicroseconds($maximum);
+        self::assertSame($maximum * 1000, $clock->nowNanoseconds());
+
+        $caught = null;
+        try {
+            $sleeper->sleepMicroseconds(1);
+        } catch (OverflowException $failure) {
+            $caught = $failure;
+        }
+        self::assertInstanceOf(OverflowException::class, $caught);
+        self::assertSame($maximum * 1000, $clock->nowNanoseconds());
+    }
+
     public function testNativeSleeperAcceptsZeroAndAShortWait(): void
     {
         $sleeper = new NativeSleeper();

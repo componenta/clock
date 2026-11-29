@@ -90,6 +90,59 @@ final class CalendarBoundaryTest extends TestCase
         self::assertSame('2026-06-30 00:00:00.000000+05:30', $clock->yesterday()->format('Y-m-d H:i:s.uP'));
     }
 
+    public static function subhourMidnightGaps(): iterable
+    {
+        foreach ([false, true] as $live) {
+            yield [$live, 'Asia/Kathmandu', '1985-12-31', '1986-01-01', '1986-01-02', '00:15:00', 20700];
+            yield [$live, 'Africa/Monrovia', '1972-01-06', '1972-01-07', '1972-01-08', '00:44:30', 0];
+        }
+    }
+
+    #[DataProvider('subhourMidnightGaps')]
+    public function testCalendarBoundarySupportsMinuteAndSecondPrecisionTransitions(
+        bool $live,
+        string $timezone,
+        string $before,
+        string $date,
+        string $after,
+        string $firstTime,
+        int $firstOffset,
+    ): void {
+        $source = new FrozenClock($date . ' 12:34:56.123456', $timezone);
+        $calendar = $live ? DateTimeFactory::inTimezone($timezone, $source) : $source;
+        $expected = $date . ' ' . $firstTime . '.000000';
+
+        $first = $calendar->today();
+        self::assertSame($expected, $first->format('Y-m-d H:i:s.u'));
+        self::assertSame($firstOffset, $first->getOffset());
+        self::assertSame($before, $first->modify('-1 second')->format('Y-m-d'));
+
+        $source->freeze($before . ' 12:34:56');
+        self::assertSame($first->getTimestamp(), $calendar->tomorrow()->getTimestamp());
+        $source->freeze($after . ' 12:34:56');
+        self::assertSame($first->getTimestamp(), $calendar->yesterday()->getTimestamp());
+
+        [$year, $month, $day] = array_map('intval', explode('-', $date));
+        self::assertSame($expected, FrozenClock::atDate($year, $month, $day, $timezone)->now()->format('Y-m-d H:i:s.u'));
+    }
+
+    public function testEntireRepeatedDateRetainsFirstOccurrence(): void
+    {
+        if (PHP_INT_SIZE !== 8) {
+            self::markTestSkipped('The historical timestamp predates the 32-bit Unix range.');
+        }
+        // Apia crossed the date line west-to-east in July 1892, repeating July 4.
+        // Offsets include historical seconds, so use offset seconds, not format P.
+        $clock = new FrozenClock('1892-07-04 12:00:00', 'Pacific/Apia');
+        $today = $clock->today();
+        self::assertSame('1892-07-04 00:00:00.000000', $today->format('Y-m-d H:i:s.u'));
+        self::assertSame(45184, $today->getOffset());
+        self::assertSame(172800, $clock->tomorrow()->getTimestamp() - $today->getTimestamp());
+
+        $clock->freeze('1892-07-05 12:00:00');
+        self::assertSame($today->getTimestamp(), $clock->yesterday()->getTimestamp());
+    }
+
     public static function factories(): iterable
     {
         yield 'live' => [false];
