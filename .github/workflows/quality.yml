@@ -30,6 +30,7 @@ jobs:
       - run: composer update --with="componenta/config:^${{ matrix.config }}.0" --no-interaction --prefer-dist --no-progress
       - run: composer audit --no-interaction
       - run: composer test
+      - run: python3 tools/oracle/verify.py
   standalone:
     runs-on: ubuntu-latest
     strategy:
