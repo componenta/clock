@@ -20,6 +20,7 @@ use DateTimeZone;
  * - Creation methods must not mutate the factory's configuration or input values.
  * Clock reads may consult the retained source. Parsing and formats without complete
  * dates retain PHP's native parsing reference, not the injected clock.
+ * NUL bytes in date strings, formats or modifiers are invalid input.
  */
 interface DateTimeFactoryInterface extends CalendarInterface
 {

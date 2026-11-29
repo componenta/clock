@@ -30,6 +30,10 @@ trait CreatesDateTimeImmutable
      */
     private function modifyDateTime(DateTimeImmutable $reference, string $modifier): DateTimeImmutable
     {
+        if (str_contains($modifier, "\0")) {
+            throw DateTimeParseException::invalidModifier($modifier);
+        }
+
         try {
             $result = $reference->modify($modifier);
         } catch (\DateMalformedStringException $failure) {
@@ -87,6 +91,10 @@ trait CreatesDateTimeImmutable
             throw new DateTimeParseException($datetime, $format, ['error' => 'Empty format string']);
         }
 
+        if (str_contains($format, "\0")) {
+            throw new DateTimeParseException($datetime, $format, ['error' => 'NUL byte in format string']);
+        }
+
         try {
             $result = DateTimeImmutable::createFromFormat($format, $datetime, $this->resolvedTimezone);
         } catch (\ValueError $error) {
@@ -109,6 +117,10 @@ trait CreatesDateTimeImmutable
 
     public function parse(string $datetime): DateTimeImmutable
     {
+        if (str_contains($datetime, "\0")) {
+            throw new DateTimeParseException($datetime, context: ['error' => 'NUL byte in datetime string']);
+        }
+
         try {
             $result = new DateTimeImmutable($datetime, $this->resolvedTimezone);
         } catch (Throwable $e) {

@@ -68,6 +68,10 @@ final class FrozenClock implements DateTimeFactoryInterface
             return DateTimeImmutable::createFromTimestamp($value)->setTimezone($timezone);
         }
 
+        if (str_contains($value, "\0")) {
+            throw new DateTimeParseException($value, context: ['error' => 'NUL byte in datetime string']);
+        }
+
         // String - may throw on invalid input
         try {
             $result = new DateTimeImmutable($value, $timezone);

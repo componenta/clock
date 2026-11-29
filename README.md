@@ -147,3 +147,5 @@ Both retain the same monotonic source. They never add an interval to an absolute
 A consumer must recheck a monotonic Deadline after an interruptible wait. The DI provider registers CalendarInterface through DateTimeFactoryInterface and SleeperInterface through NativeSleeper. TimezoneAwareInterface has no global alias because several distinct roles implement it.
 
 A stopwatch (and its Deadline reader) does not support overlapping samples. Recursive or Fiber-overlapping reads and stops raise `LogicException`; an unsuccessful sample leaves the previous state intact. A stopwatch may be cloned between samples (sharing the source but not stop state); cloning during a suspended sample is rejected.
+
+Date inputs, formats and relative modifiers containing NUL bytes are invalid. They are rejected with DateTimeParseException instead of allowing PHP to ignore or truncate part of the input. Failed frozen assignments leave the existing instant unchanged.
