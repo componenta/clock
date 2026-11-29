@@ -44,6 +44,52 @@ final class CalendarBoundaryTest extends TestCase
         self::assertSame('2011-12-31 00:00:00+14:00', $clock->tomorrow()->format('Y-m-d H:i:sP'));
     }
 
+    public static function repeatedMidnights(): iterable
+    {
+        foreach ([false, true] as $live) {
+            yield [$live, 'America/Havana', '2025-11-01', '2025-11-02', '2025-11-03', '-04:00', '-05:00'];
+            yield [$live, 'Africa/Tunis', '1990-09-29', '1990-09-30', '1990-10-01', '+02:00', '+01:00'];
+            yield [$live, 'America/Goose_Bay', '1987-10-24', '1987-10-25', '1987-10-26', '-03:00', '-04:00'];
+        }
+    }
+
+    #[DataProvider('repeatedMidnights')]
+    public function testCalendarBoundaryChoosesFirstOccurrenceOfRepeatedMidnight(
+        bool $live,
+        string $timezone,
+        string $before,
+        string $date,
+        string $after,
+        string $firstOffset,
+        string $secondOffset,
+    ): void {
+        $source = new FrozenClock($date . 'T00:00:00' . $secondOffset, $timezone);
+        $factory = $live ? DateTimeFactory::inTimezone($timezone, $source) : $source;
+        $expected = $date . ' 00:00:00.000000' . $firstOffset;
+
+        self::assertSame($expected, $factory->today()->format('Y-m-d H:i:s.uP'));
+        self::assertSame($timezone, $factory->today()->getTimezone()->getName());
+        self::assertSame($date . ' 00:00:00' . $secondOffset, $source->now()->format('Y-m-d H:i:sP'));
+        $source->freeze($date . 'T00:00:00' . $firstOffset);
+        self::assertSame($expected, $factory->today()->format('Y-m-d H:i:s.uP'));
+
+        $source->freeze($before . ' 12:00:00');
+        self::assertSame($expected, $factory->tomorrow()->format('Y-m-d H:i:s.uP'));
+        $source->freeze($after . ' 12:00:00');
+        self::assertSame($expected, $factory->yesterday()->format('Y-m-d H:i:s.uP'));
+
+        [$year, $month, $day] = array_map('intval', explode('-', $date));
+        self::assertSame($expected, FrozenClock::atDate($year, $month, $day, $timezone)->now()->format('Y-m-d H:i:s.uP'));
+    }
+
+    public function testOrdinaryFixedOffsetCalendarBoundariesAreUnchanged(): void
+    {
+        $clock = new FrozenClock('2026-07-01 12:34:56.123456', '+05:30');
+        self::assertSame('2026-07-01 00:00:00.000000+05:30', $clock->today()->format('Y-m-d H:i:s.uP'));
+        self::assertSame('2026-07-02 00:00:00.000000+05:30', $clock->tomorrow()->format('Y-m-d H:i:s.uP'));
+        self::assertSame('2026-06-30 00:00:00.000000+05:30', $clock->yesterday()->format('Y-m-d H:i:s.uP'));
+    }
+
     public static function factories(): iterable
     {
         yield 'live' => [false];

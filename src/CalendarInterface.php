@@ -8,7 +8,13 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Psr\Clock\ClockInterface;
 
-/** Local calendar-day operations using one reading from a clock per call. */
+/**
+ * Local calendar-day operations using one reading from a clock per call.
+ *
+ * The beginning of a day is its earliest representable instant, including
+ * repeated midnight. A fully skipped date follows native PHP normalization.
+ * Outside the safe native integer timestamp range, native resolution applies.
+ */
 interface CalendarInterface extends ClockInterface, TimezoneAwareInterface
 {
     public function withTimezone(DateTimeZone|string $timezone): self;

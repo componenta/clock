@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Clock;
 
 use Componenta\Clock\Exception\InvalidTimezoneException;
+use Componenta\Clock\Internal\CalendarDay;
 use Componenta\Clock\Trait\CreatesDateTimeImmutable;
 use Componenta\Clock\Trait\ResolvesTimezone;
 use DateTimeImmutable;
@@ -79,17 +80,17 @@ final class DateTimeFactory implements DateTimeFactoryInterface
 
     public function today(): DateTimeImmutable
     {
-        return $this->now()->setTime(0, 0, 0, 0);
+        return CalendarDay::start($this->now()->setTime(0, 0, 0, 0));
     }
 
     public function tomorrow(): DateTimeImmutable
     {
-        return $this->now()->modify('tomorrow');
+        return CalendarDay::start($this->now()->modify('tomorrow'));
     }
 
     public function yesterday(): DateTimeImmutable
     {
-        return $this->now()->modify('yesterday');
+        return CalendarDay::start($this->now()->modify('yesterday'));
     }
 
     public function relative(string $modifier): DateTimeImmutable

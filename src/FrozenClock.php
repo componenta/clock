@@ -6,6 +6,7 @@ namespace Componenta\Clock;
 
 use Componenta\Clock\Exception\DateTimeParseException;
 use Componenta\Clock\Exception\InvalidTimezoneException;
+use Componenta\Clock\Internal\CalendarDay;
 use Componenta\Clock\Trait\CreatesDateTimeImmutable;
 use Componenta\Clock\Trait\ResolvesTimezone;
 use DateInterval;
@@ -117,10 +118,13 @@ final class FrozenClock implements DateTimeFactoryInterface
         int $day,
         DateTimeZone|string|null $timezone = null,
     ): self {
-        return new self(
+        $clock = new self(
             sprintf('%04d-%02d-%02d 00:00:00', $year, $month, $day),
             $timezone,
         );
+        $clock->frozenAt = CalendarDay::start($clock->frozenAt);
+
+        return $clock;
     }
 
     /**
@@ -189,17 +193,17 @@ final class FrozenClock implements DateTimeFactoryInterface
 
     public function today(): DateTimeImmutable
     {
-        return $this->frozenAt->setTime(0, 0, 0, 0);
+        return CalendarDay::start($this->frozenAt->setTime(0, 0, 0, 0));
     }
 
     public function tomorrow(): DateTimeImmutable
     {
-        return $this->frozenAt->modify('tomorrow');
+        return CalendarDay::start($this->frozenAt->modify('tomorrow'));
     }
 
     public function yesterday(): DateTimeImmutable
     {
-        return $this->frozenAt->modify('yesterday');
+        return CalendarDay::start($this->frozenAt->modify('yesterday'));
     }
 
     public function relative(string $modifier): DateTimeImmutable
