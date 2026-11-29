@@ -65,6 +65,49 @@ final class NanosecondArithmetic
         return $later - $earlier;
     }
 
+    /** Remaining budget for ordered ticks, without an intermediate rounded elapsed duration. */
+    public static function remaining(int|float $start, int|float $now, int|float $duration): int|float
+    {
+        $start = self::normalize($start);
+        $now = self::normalize($now);
+        $duration = self::normalize($duration);
+
+        if (is_int($start) && is_int($now) && is_int($duration)) {
+            return max(0, $duration - ($now - $start));
+        }
+
+        if (self::compare($now, $start) === 0) {
+            return $duration;
+        }
+
+        // Subtract the two largest operands first. Close operands cancel
+        // exactly, preserving a small remainder even when the full elapsed
+        // duration could not represent it.
+        if (self::compare($duration, $now) > 0) {
+            // Away from expiry subtract the elapsed duration first: this
+            // preserves exact small differences between nearby readings.
+            if ($now <= $duration / 2 || $start >= $now / 2) {
+                $remaining = self::subtract($duration, self::subtract($now, $start));
+            } else {
+                $remaining = self::subtract($duration, $now) + $start;
+            }
+
+            return !is_finite($remaining) || self::compare($remaining, $duration) > 0
+                ? $duration
+                : $remaining;
+        }
+
+        if (self::compare($duration, $start) > 0) {
+            $difference = self::subtract($now, $duration);
+            $budget = $start;
+        } else {
+            $difference = self::subtract($now, $start);
+            $budget = $duration;
+        }
+
+        return self::compare($difference, $budget) >= 0 ? 0 : self::subtract($budget, $difference);
+    }
+
     private static function normalize(int|float $value): int|float
     {
         if (is_float($value) && $value < self::INT_LIMIT && floor($value) === $value) {

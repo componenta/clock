@@ -235,4 +235,88 @@ final class MonotonicPrecisionTest extends TestCase
         self::fail('A backwards fractional reading was accepted.');
     }
 
+
+    public function testFractionalOriginDoesNotExpireLargeIntegerBudgetPrematurely(): void
+    {
+        $origin = PHP_INT_SIZE === 8 ? 0.25 : 0.000000001;
+        $source = new class($origin) implements MonotonicClockInterface {
+            public function __construct(public int|float $tick) {}
+            public function nowNanoseconds(): int|float { return $this->tick; }
+        };
+        $deadline = Deadline::after(PHP_INT_MAX, $source);
+
+        $source->tick = PHP_INT_MAX;
+        self::assertSame($origin, $deadline->remainingNanoseconds());
+        self::assertFalse($deadline->isExpired());
+
+        $source->tick = PHP_INT_MAX + 1.0;
+        self::assertSame(0, $deadline->remainingNanoseconds());
+        self::assertTrue($deadline->isExpired());
+    }
+
+    public function testSmallRemainderSurvivesLargeFloatingBudgetAndMixedReadings(): void
+    {
+        $duration = 2.0 ** 53;
+        $source = new class implements MonotonicClockInterface {
+            public int|float $tick = 0.25;
+            public function nowNanoseconds(): int|float { return $this->tick; }
+        };
+        $deadline = Deadline::after($duration, $source);
+        $source->tick = PHP_INT_SIZE === 8 ? 9007199254740991 : $duration - 1.0;
+        self::assertSame(1.25, $deadline->remainingNanoseconds());
+        self::assertFalse($deadline->isExpired());
+
+        $source->tick = $duration;
+        self::assertSame(0.25, $deadline->remainingNanoseconds());
+        self::assertFalse($deadline->isExpired());
+        $source->tick = PHP_INT_SIZE === 8 ? 9007199254740993 : $duration + 2.0;
+        self::assertSame(0, $deadline->remainingNanoseconds());
+        self::assertTrue($deadline->isExpired());
+    }
+
+    public function testApproximateRemainderCannotIncreaseAfterMoreTimeElapses(): void
+    {
+        if (PHP_INT_SIZE !== 8) {
+            self::markTestSkipped('Mixed integer precision regression requires 64-bit integers.');
+        }
+        $source = new class implements MonotonicClockInterface {
+            public int|float $tick = 1;
+            public function nowNanoseconds(): int|float { return $this->tick; }
+        };
+        $deadline = Deadline::after(PHP_INT_MAX, $source);
+        $source->tick = 2;
+        self::assertSame(PHP_INT_MAX - 1, $deadline->remainingNanoseconds());
+        $source->tick = 2.0000000000000004;
+        self::assertSame(PHP_INT_MAX - 1, $deadline->remainingNanoseconds());
+        $source->tick = PHP_INT_MAX;
+        self::assertSame(1, $deadline->remainingNanoseconds());
+        $source->tick = PHP_INT_MAX + 1.0;
+        self::assertSame(0, $deadline->remainingNanoseconds());
+    }
+
+    public function testBudgetWithTinyElapsedTimeRetainsBoundedRemainder(): void
+    {
+        $source = new class implements MonotonicClockInterface {
+            public int|float $tick = 0;
+            public function nowNanoseconds(): int|float { return $this->tick; }
+        };
+        $deadline = Deadline::after(PHP_INT_MAX, $source);
+        $source->tick = 0.25;
+        $remaining = $deadline->remainingNanoseconds();
+        // A rounded float must not cross the exact native integer limit.
+        self::assertTrue(is_int($remaining) || $remaining < PHP_INT_MAX + 1.0);
+        self::assertFalse($deadline->isExpired());
+        $source->tick = PHP_INT_MAX;
+        self::assertSame(0, $deadline->remainingNanoseconds());
+    }
+
+    public function testBudgetAtSameTickRetainsItsExactInitialValue(): void
+    {
+        $source = new class implements MonotonicClockInterface {
+            public function nowNanoseconds(): float { return 1.25; }
+        };
+        self::assertSame(PHP_INT_MAX, Deadline::after(PHP_INT_MAX, $source)->remainingNanoseconds());
+        self::assertSame(4503599627370495.5, Deadline::after(4503599627370495.5, $source)->remainingNanoseconds());
+        self::assertSame(0, Deadline::after(0.0, $source)->remainingNanoseconds());
+    }
 }

@@ -4,18 +4,16 @@ declare(strict_types=1);
 
 namespace Componenta\Clock;
 
-use Componenta\Clock\Internal\NanosecondArithmetic;
+use Componenta\Clock\Internal\MonotonicInterval;
 use LogicException;
 use RuntimeException;
 
 /** Measures elapsed time since construction, with an optional irreversible stop. */
 final class Stopwatch
 {
-    private readonly MonotonicClockInterface $clock;
-    private readonly int|float $startedAt;
-    private int|float $lastReading;
+    private readonly MonotonicInterval $interval;
     private int|float|null $stoppedElapsed = null;
-    private bool $reading = false;
+    private bool $initializing = false;
 
     /**
      * Capture one monotonic reading. The clock is retained as a live dependency.
@@ -23,14 +21,16 @@ final class Stopwatch
      */
     public function __construct(MonotonicClockInterface $clock = new MonotonicClock())
     {
-        if (isset($this->startedAt) || $this->reading) {
+        if (isset($this->interval) || $this->initializing) {
             throw new LogicException('The stopwatch is already initialized.');
         }
 
-        $reading = $this->read($clock);
-        $this->clock = $clock;
-        $this->startedAt = $reading;
-        $this->lastReading = $reading;
+        $this->initializing = true;
+        try {
+            $this->interval = new MonotonicInterval($clock);
+        } finally {
+            $this->initializing = false;
+        }
     }
 
     /** True until a successful stop; reading this property does not read the clock. */
@@ -46,18 +46,11 @@ final class Stopwatch
      */
     public function elapsedNanoseconds(): int|float
     {
-        if ($this->stoppedElapsed !== null) {
-            return $this->stoppedElapsed;
+        if ($this->initializing) {
+            throw new LogicException('The stopwatch is being initialized.');
         }
 
-        $reading = $this->read($this->clock);
-        if (NanosecondArithmetic::compare($reading, $this->lastReading) < 0) {
-            throw new RuntimeException('The monotonic clock moved backwards.');
-        }
-
-        $this->lastReading = $reading;
-
-        return NanosecondArithmetic::subtract($reading, $this->startedAt);
+        return $this->stoppedElapsed ?? $this->interval->elapsedNanoseconds();
     }
 
     /**
@@ -73,27 +66,10 @@ final class Stopwatch
     /** Cloning is permitted only between readings, not during a suspended read. */
     public function __clone()
     {
-        if ($this->reading) {
-            throw new LogicException('Cannot clone a stopwatch during a reading.');
-        }
-    }
-
-    private function read(MonotonicClockInterface $clock): int|float
-    {
-        if ($this->reading) {
-            throw new LogicException('A stopwatch reading is already in progress.');
+        if ($this->initializing) {
+            throw new LogicException('Cannot clone a stopwatch during initialization.');
         }
 
-        $this->reading = true;
-        try {
-            $reading = $clock->nowNanoseconds();
-            if ($reading < 0 || !is_finite($reading)) {
-                throw new RuntimeException('Invalid monotonic clock reading.');
-            }
-
-            return $reading;
-        } finally {
-            $this->reading = false;
-        }
+        $this->interval = clone $this->interval;
     }
 }
