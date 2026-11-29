@@ -101,6 +101,25 @@ interface DateTimeFactoryInterface extends CalendarInterface
     ): DateTimeImmutable;
 
     /**
+     * Create an exact local calendar date/time without component normalization.
+     *
+     * Year 1..9999, valid Gregorian date, hour 0..23, minute/second 0..59,
+     * microsecond 0..999999. Reject nonexistent local times (DST gaps).
+     * Ambiguous repeated local times use PHP's native timezone resolution.
+     *
+     * @throws Exception\DateTimeParseException If a component or local time is invalid.
+     */
+    public function createStrict(
+        int $year,
+        int $month,
+        int $day,
+        int $hour = 0,
+        int $minute = 0,
+        int $second = 0,
+        int $microsecond = 0,
+    ): DateTimeImmutable;
+
+    /**
      * Converts any DateTimeInterface to DateTimeImmutable in factory's timezone.
      */
     public function fromInterface(DateTimeInterface $datetime): DateTimeImmutable;

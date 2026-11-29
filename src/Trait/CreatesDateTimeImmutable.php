@@ -165,6 +165,32 @@ trait CreatesDateTimeImmutable
         return $result;
     }
 
+    public function createStrict(
+        int $year,
+        int $month,
+        int $day,
+        int $hour = 0,
+        int $minute = 0,
+        int $second = 0,
+        int $microsecond = 0,
+    ): DateTimeImmutable {
+        if ($year < 1 || $year > 9999 || !checkdate($month, $day, $year)
+            || $hour < 0 || $hour > 23 || $minute < 0 || $minute > 59
+            || $second < 0 || $second > 59 || $microsecond < 0 || $microsecond > 999999) {
+            throw DateTimeParseException::invalidComponents($year, $month, $day, $hour, $minute, $second, $microsecond);
+        }
+
+        $result = $this->create($year, $month, $day, $hour, $minute, $second, $microsecond);
+        // PHP normalizes local times in forward clock gaps without necessarily
+        // reporting a parser warning. Compare every requested component.
+        $expected = sprintf('%04d-%02d-%02d %02d:%02d:%02d.%06d', $year, $month, $day, $hour, $minute, $second, $microsecond);
+        if ($result->format('Y-m-d H:i:s.u') !== $expected) {
+            throw DateTimeParseException::invalidComponents($year, $month, $day, $hour, $minute, $second, $microsecond);
+        }
+
+        return $result;
+    }
+
     public function fromInterface(DateTimeInterface $datetime): DateTimeImmutable
     {
         return DateTimeImmutable::createFromInterface($datetime)
