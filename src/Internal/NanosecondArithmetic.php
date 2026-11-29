@@ -15,6 +15,11 @@ final class NanosecondArithmetic
 
     public static function compare(int|float $left, int|float $right): int
     {
+        // Native 64-bit hrtime and manual clocks normally return integers.
+        if (is_int($left) && is_int($right)) {
+            return $left <=> $right;
+        }
+
         $left = self::normalize($left);
         $right = self::normalize($right);
 
@@ -32,6 +37,10 @@ final class NanosecondArithmetic
     /** Subtract ordered values (later >= earlier), without rounding integer ticks first. */
     public static function subtract(int|float $later, int|float $earlier): int|float
     {
+        if (is_int($later) && is_int($earlier)) {
+            return $later - $earlier;
+        }
+
         $later = self::normalize($later);
         $earlier = self::normalize($earlier);
 
@@ -70,10 +79,16 @@ final class NanosecondArithmetic
     /** Remaining budget for ordered ticks, without an intermediate rounded elapsed duration. */
     public static function remaining(int|float $start, int|float $now, int|float $duration): int|float
     {
+        if (is_int($start) && is_int($now) && is_int($duration)) {
+            return max(0, $duration - ($now - $start));
+        }
+
         $start = self::normalize($start);
         $now = self::normalize($now);
         $duration = self::normalize($duration);
 
+        // Exactly representable integral floats can use integer arithmetic
+        // too, after normalization. Preserve exact mixed-representation results.
         if (is_int($start) && is_int($now) && is_int($duration)) {
             return max(0, $duration - ($now - $start));
         }

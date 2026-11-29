@@ -123,4 +123,21 @@ final class NanosecondArithmeticTest extends TestCase
         $actual = NanosecondArithmetic::subtract(9007199254740995, 2251799813685248.5);
         self::assertLessThanOrEqual(1.0, abs($actual - 6755399441055746.0));
     }
+
+
+    public function testNativeIntegerOperationsPreserveTypeAndExactnessAtBoundaries(): void
+    {
+        foreach ([0, 1, PHP_INT_MAX - 1, PHP_INT_MAX] as $start) {
+            $now = PHP_INT_MAX;
+            $distance = PHP_INT_MAX - $start;
+            self::assertSame($start === $now ? 0 : -1, NanosecondArithmetic::compare($start, $now));
+            self::assertSame($start === $now ? 0 : 1, NanosecondArithmetic::compare($now, $start));
+            self::assertSame($distance, NanosecondArithmetic::subtract($now, $start));
+            self::assertSame(0, NanosecondArithmetic::remaining($start, $now, $distance));
+            self::assertSame($start, NanosecondArithmetic::remaining($start, $now, PHP_INT_MAX));
+            if ($distance > 0) {
+                self::assertSame(0, NanosecondArithmetic::remaining($start, $now, $distance - 1));
+            }
+        }
+    }
 }
