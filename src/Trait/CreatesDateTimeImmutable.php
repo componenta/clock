@@ -56,8 +56,20 @@ trait CreatesDateTimeImmutable
     {
         // An exclusive, exactly representable integer bound on both platforms.
         // On 32-bit PHP, PHP_INT_MAX itself is a valid floating-point timestamp.
-        if (!is_finite($timestamp) || $timestamp < PHP_INT_MIN || $timestamp >= PHP_INT_MAX + 1.0) {
+        if (!is_finite($timestamp) || $timestamp >= PHP_INT_MAX + 1.0) {
             throw new DateTimeParseException(is_nan($timestamp) ? 'NAN' : (string) $timestamp, context: ['type' => 'micro_timestamp']);
+        }
+
+        // The lower bound applies to the rounded second, too. On 32-bit
+        // PHP the closest binary64 value below INT_MIN is less than half a
+        // microsecond away. Round it to INT_MIN without casting its
+        // out-of-range floor to int.
+        if ($timestamp < PHP_INT_MIN) {
+            if (PHP_INT_MIN - $timestamp < 0.0000005) {
+                return $this->fromTimestamp(PHP_INT_MIN);
+            }
+
+            throw new DateTimeParseException((string) $timestamp, context: ['type' => 'micro_timestamp']);
         }
 
         // Handle negative timestamps correctly

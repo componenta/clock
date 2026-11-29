@@ -56,6 +56,32 @@ final class CalendarCreationContractTest extends TestCase
     }
 
     #[DataProvider('factories')]
+    public function testMicroTimestampNativeLowerBoundary(bool $frozen): void
+    {
+        $factory = $this->factory($frozen)->withTimezone('+05:30');
+        if (PHP_INT_SIZE === 4) {
+            // The adjacent binary64 value below -2^31 is 2^-21
+            // seconds away (less than half a microsecond).
+            $actual = $factory->fromMicroTimestamp(PHP_INT_MIN - 2.0 ** -21);
+            self::assertSame(PHP_INT_MIN, $actual->getTimestamp());
+            self::assertSame('000000', $actual->format('u'));
+            self::assertSame('+05:30', $actual->getTimezone()->getName());
+
+            $outside = PHP_INT_MIN - 2.0 ** -20;
+        } else {
+            // The adjacent float below -2^63 is 2048 seconds away.
+            $outside = (float) PHP_INT_MIN - 2048.0;
+        }
+
+        try {
+            $factory->fromMicroTimestamp($outside);
+            self::fail('A timestamp whose rounded second is out of range was accepted.');
+        } catch (DateTimeParseException $failure) {
+            self::assertSame('micro_timestamp', $failure->context['type']);
+        }
+    }
+
+    #[DataProvider('factories')]
     public function testMicroTimestampNativeUpperBoundary(bool $frozen): void
     {
         $factory = $this->factory($frozen);
