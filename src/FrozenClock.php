@@ -8,10 +8,12 @@ use Componenta\Clock\Exception\DateTimeParseException;
 use Componenta\Clock\Exception\InvalidTimezoneException;
 use Componenta\Clock\Trait\CreatesDateTimeImmutable;
 use Componenta\Clock\Trait\ResolvesTimezone;
+use DateInterval;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
 use Exception;
+use Psr\Clock\ClockInterface;
 
 /**
  * A frozen datetime factory for testing purposes.
@@ -63,7 +65,7 @@ final class FrozenClock implements DateTimeFactoryInterface
         }
 
         if (is_int($value)) {
-            return new DateTimeImmutable("@$value")->setTimezone($timezone);
+            return DateTimeImmutable::createFromTimestamp($value)->setTimezone($timezone);
         }
 
         // String - may throw on invalid input
@@ -81,6 +83,17 @@ final class FrozenClock implements DateTimeFactoryInterface
         }
 
         return $result->setTimezone($timezone);
+    }
+
+    /**
+     * Capture one reading. By default preserve its timezone.
+     * An explicit timezone changes the representation, not the instant.
+     */
+    public static function fromClock(ClockInterface $clock, DateTimeZone|string|null $timezone = null): self
+    {
+        $instant = DateTimeImmutable::createFromInterface($clock->now());
+
+        return new self($instant, $timezone ?? $instant->getTimezone());
     }
 
     /**
@@ -125,13 +138,17 @@ final class FrozenClock implements DateTimeFactoryInterface
     }
 
     /**
-     * Advances the frozen time by a modifier string.
+     * Apply a PHP relative modifier or a signed calendar interval.
+     * Failure leaves the frozen instant unchanged.
      *
-     * @throws DateTimeParseException When modifier is invalid
+     * @throws DateTimeParseException When a string modifier is invalid
+     * @throws \DateInvalidOperationException If PHP cannot apply the interval
      */
-    public function advance(string $modifier): void
+    public function advance(string|DateInterval $modifier): void
     {
-        $this->frozenAt = $this->modifyDateTime($this->frozenAt, $modifier);
+        $this->frozenAt = $modifier instanceof DateInterval
+            ? $this->frozenAt->add($modifier)->setTimezone($this->resolvedTimezone)
+            : $this->modifyDateTime($this->frozenAt, $modifier);
     }
 
     /**

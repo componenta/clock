@@ -7,27 +7,22 @@ namespace Componenta\Clock;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
-use Psr\Clock\ClockInterface;
 
 /**
  * Factory interface for creating DateTimeImmutable instances.
  *
- * Extends PSR-20 ClockInterface to provide comprehensive datetime creation
+ * Extends the calendar contract to provide comprehensive datetime creation
  * capabilities while maintaining testability through clock abstraction.
  *
  * All implementations MUST behave consistently:
  * - Invalid input MUST throw DateTimeParseException
  * - Timezone MUST be applied to all created instances
- * - Methods MUST NOT have side effects beyond object creation
+ * - Creation methods must not mutate the factory's configuration or input values.
+ * Clock reads may consult the retained source. Parsing and formats without complete
+ * dates retain PHP's native parsing reference, not the injected clock.
  */
-interface DateTimeFactoryInterface extends ClockInterface
+interface DateTimeFactoryInterface extends CalendarInterface
 {
-    /**
-     * Returns the current timezone as an independent snapshot.
-     * Modifying or reinitializing the returned object must not change the factory.
-     */
-    public DateTimeZone $timezone { get; }
-
     /**
      * Creates a new factory instance with the specified timezone.
      *

@@ -105,3 +105,16 @@ The `FrozenClock::$frozen` property also returns an independent snapshot; mutate
 ### Calendar boundaries and modifiers
 
 `today()`, `tomorrow()` and `yesterday()` return the beginning of the corresponding local calendar day under PHP's timezone rules (including normalization when midnight or a whole date is skipped). They do not represent fixed 24-hour intervals. `relative()` and `FrozenClock::advance()` reject parser warnings and errors, retain PHP's valid calendar arithmetic, and preserve the configured timezone even for `@timestamp` modifiers. A failed advance does not change the frozen instant.
+
+### Wall clock and calendar factories
+
+| Signature | Behavior |
+|---|---|
+| `Clock::utc()` / `Clock::local()` | Native wall clock in UTC or the PHP default timezone captured at construction. |
+| `Clock::inTimezone(DateTimeZone\|string $timezone)` | Native wall clock in an explicit timezone. `new Clock()` still defaults to UTC. |
+| `TimezoneAwareInterface::$timezone` / `withTimezone(DateTimeZone\|string $timezone)` | Timezone snapshot and non-mutating timezone conversion. Same resolved name returns the same instance. |
+| `DateTimeFactory::utc($clock)` / `local($clock)` / `inTimezone($timezone, $clock)` | Calendar factory with optional PSR-20 source. Default source: native UTC clock. |
+| `FrozenClock::fromClock(ClockInterface $clock, DateTimeZone\|string\|null $timezone = null)` | Snapshot exactly one reading; null preserves its timezone. |
+| `FrozenClock::advance(string\|DateInterval $modifier)` | Apply a signed calendar interval or native relative modifier. |
+
+`CalendarInterface` adds local-day operations and timezone conversion to PSR-20. Both datetime factories implement it via `DateTimeFactoryInterface`. External implementations of that interface must implement the three calendar methods in version 2. The live factory retains its injected clock (also after timezone conversion), reads it once per now/relative/calendar operation, and normalizes its output to the configured timezone. Source exceptions propagate. Explicit timestamp conversion does not read the source. `parse()` and `fromFormat()` retain PHP's native reference for incomplete dates or relative text; use `relative()` for source-relative operations. `FrozenClock::fromClock()` retains only an independent datetime snapshot.

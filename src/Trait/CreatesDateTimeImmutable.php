@@ -46,7 +46,7 @@ trait CreatesDateTimeImmutable
 
     public function fromTimestamp(int $timestamp): DateTimeImmutable
     {
-        return new DateTimeImmutable("@$timestamp")->setTimezone($this->resolvedTimezone);
+        return DateTimeImmutable::createFromTimestamp($timestamp)->setTimezone($this->resolvedTimezone);
     }
 
     public function fromMicroTimestamp(float $timestamp): DateTimeImmutable
