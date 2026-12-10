@@ -17,8 +17,7 @@ final class MonotonicInterval
 
     public function __construct(private readonly MonotonicClockInterface $clock)
     {
-        $this->startedAt = $this->read();
-        $this->lastReading = $this->startedAt;
+        $this->startedAt = $this->sample();
     }
 
     public function elapsedNanoseconds(): int|float
@@ -38,17 +37,8 @@ final class MonotonicInterval
         }
     }
 
+    /** Read, validate and commit one sample under the same reentrancy guard. */
     private function sample(): int|float
-    {
-        $reading = $this->read();
-        if (NanosecondArithmetic::compare($reading, $this->lastReading) < 0) {
-            throw new RuntimeException('The monotonic clock moved backwards.');
-        }
-
-        return $this->lastReading = $reading;
-    }
-
-    private function read(): int|float
     {
         if ($this->reading) {
             throw new LogicException('A monotonic reading is already in progress.');
@@ -57,11 +47,15 @@ final class MonotonicInterval
         $this->reading = true;
         try {
             $reading = $this->clock->nowNanoseconds();
-            if ($reading < 0 || !is_finite($reading)) {
+            if ($reading < 0 || (is_float($reading) && !is_finite($reading))) {
                 throw new RuntimeException('Invalid monotonic clock reading.');
             }
 
-            return $reading;
+            if (isset($this->lastReading) && NanosecondArithmetic::compare($reading, $this->lastReading) < 0) {
+                throw new RuntimeException('The monotonic clock moved backwards.');
+            }
+
+            return $this->lastReading = $reading;
         } finally {
             $this->reading = false;
         }
