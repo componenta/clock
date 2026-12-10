@@ -61,6 +61,11 @@ final class NanosecondArithmeticTest extends TestCase
         $limit = PHP_INT_MAX + 1.0;
         yield 'integer exact' => [100, 102, 5, 3];
         yield 'integer boundary' => [PHP_INT_MAX - 2, PHP_INT_MAX, 3, 1];
+        // The exact dyadic remainder is 6004799503160667 / 2^54.
+        // Rounding the elapsed duration first changes it by one ULP.
+        yield 'representable fractional remainder after a close subtraction' => [
+            0.3333333333333334, 1.0000000000000002, 1.0000000000000004, 0.33333333333333365,
+        ];
         yield 'normalized float origin after deadline' => [100.0, 106, 5, 0];
         yield 'normalized float tick after deadline' => [100, 106.0, 5, 0];
         yield 'normalized float budget after deadline' => [100, 106, 5.0, 0];

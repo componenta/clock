@@ -386,4 +386,22 @@ final class MonotonicPrecisionTest extends TestCase
         self::assertSame(9007199254740993, $watch->elapsedNanoseconds());
         self::assertSame(9007199254740993, $watch->stop());
     }
+
+    public function testRepresentableFractionalRemainderIsNotRoundedThroughAnElapsedDuration(): void
+    {
+        $source = new class implements MonotonicClockInterface {
+            public float $tick = 0.3333333333333334;
+            public function nowNanoseconds(): float { return $this->tick; }
+        };
+        $deadline = Deadline::after(1.0000000000000004, $source);
+
+        $source->tick = 1.0000000000000002;
+        // Exact represented result: 6004799503160667 / 2^54.
+        self::assertSame(0.33333333333333365, $deadline->remainingNanoseconds());
+        self::assertFalse($deadline->isExpired());
+
+        $source->tick = 1.5;
+        self::assertSame(0, $deadline->remainingNanoseconds());
+        self::assertTrue($deadline->isExpired());
+    }
 }
