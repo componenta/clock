@@ -6,7 +6,7 @@ namespace Componenta\Clock\Internal;
 
 use Componenta\Clock\MonotonicClockInterface;
 use LogicException;
-use RuntimeException;
+use Componenta\Clock\MonotonicReading;
 
 /** @internal Shared validated sampling state for an elapsed interval. */
 final class MonotonicInterval
@@ -67,16 +67,10 @@ final class MonotonicInterval
 
         $this->reading = true;
         try {
-            $reading = $this->clock->nowNanoseconds();
-            if ($reading < 0 || (is_float($reading) && !is_finite($reading))) {
-                throw new RuntimeException('Invalid monotonic clock reading.');
-            }
-
-            if (isset($this->lastReading) && NanosecondArithmetic::compare($reading, $this->lastReading) < 0) {
-                throw new RuntimeException('The monotonic clock moved backwards.');
-            }
-
-            return $this->lastReading = $reading;
+            return $this->lastReading = MonotonicReading::validate(
+                $this->clock->nowNanoseconds(),
+                $this->lastReading ?? null,
+            );
         } finally {
             $this->reading = false;
         }

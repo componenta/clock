@@ -186,3 +186,7 @@ The independent oracle additionally checks `Stopwatch` against exact elapsed dif
 ### Independent measurement marks
 
 `Stopwatch::markLastSample()` marks the last accepted clock reading. `elapsedSinceMarkNanoseconds()` returns the elapsed nanoseconds between that mark and the last accepted reading, without reading the clock. Initially the mark is the start. Use `elapsedNanoseconds()` to refresh the running stopwatch first. A mark does not reset total elapsed time or resume a stopped stopwatch. The mark and last accepted sample survive a rejected read; clones keep independent marks. Both methods reject overlapping sampling and incomplete initialization. The calculation uses the original monotonic readings rather than differences of rounded duration reports.
+
+### Validate raw readings
+
+`MonotonicReading::validate($reading, $previous = null, $integerOnly = false)` validates a finite, nonnegative, nondecreasing reading without changing its representation. The optional previous reading is a previously accepted sample of the same source, not a timestamp from another clock. Integer-only consumers (for example, exact integer-nanosecond lease arithmetic) pass `integerOnly: true`; every float is then rejected, including integral floats. The caller owns the sampling state and commits only a successful return. Invalid or regressing readings throw RuntimeException. The native source, Stopwatch and Deadline use the shared validator; no extra clock reads are introduced.

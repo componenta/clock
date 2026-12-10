@@ -12,10 +12,10 @@ final readonly class MonotonicClock implements MonotonicClockInterface
     public function nowNanoseconds(): int|float
     {
         $reading = hrtime(true);
-        if ($reading === false || $reading < 0 || (is_float($reading) && !is_finite($reading))) {
+        if ($reading === false) {
             throw new RuntimeException('The monotonic clock could not produce a valid reading.');
         }
 
-        return $reading;
+        return MonotonicReading::validate($reading);
     }
 }
