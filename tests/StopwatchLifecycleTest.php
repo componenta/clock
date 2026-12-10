@@ -64,7 +64,13 @@ final class StopwatchLifecycleTest extends TestCase
         $fiber = new Fiber($watch->stop(...));
         self::assertSame('sampling', $fiber->start());
         try {
-            foreach ([fn () => $watch->stop(), fn () => $watch->elapsedNanoseconds(), fn () => clone $watch] as $call) {
+            foreach ([
+                fn () => $watch->stop(),
+                fn () => $watch->elapsedNanoseconds(),
+                fn () => $watch->markLastSample(),
+                fn () => $watch->elapsedSinceMarkNanoseconds(),
+                fn () => clone $watch,
+            ] as $call) {
                 $caught = null;
                 try {
                     $call();

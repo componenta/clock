@@ -250,4 +250,80 @@ final class ElapsedTimeTest extends TestCase
         }
     }
 
+
+    public function testMarksMeasureBetweenLastAcceptedSamplesWithoutReadingTheClock(): void
+    {
+        $source = new class implements MonotonicClockInterface {
+            public int|float $tick = 100;
+            public int $reads = 0;
+            public function nowNanoseconds(): int|float
+            {
+                ++$this->reads;
+                return $this->tick;
+            }
+        };
+        $watch = new Stopwatch($source);
+        self::assertSame(0, $watch->elapsedSinceMarkNanoseconds());
+        $source->tick = 110;
+        self::assertSame(0, $watch->elapsedSinceMarkNanoseconds());
+        self::assertSame(10, $watch->elapsedNanoseconds());
+        self::assertSame(10, $watch->elapsedSinceMarkNanoseconds());
+        $watch->markLastSample();
+        self::assertSame(0, $watch->elapsedSinceMarkNanoseconds());
+        self::assertSame(2, $source->reads);
+
+        $source->tick = 115;
+        self::assertSame(15, $watch->elapsedNanoseconds());
+        self::assertSame(5, $watch->elapsedSinceMarkNanoseconds());
+        $source->tick = 114;
+        try {
+            $watch->elapsedNanoseconds();
+            self::fail('A regressing clock reading was accepted.');
+        } catch (RuntimeException) {
+            self::assertSame(5, $watch->elapsedSinceMarkNanoseconds());
+        }
+
+        $copy = clone $watch;
+        $copy->markLastSample();
+        $source->tick = 120;
+        self::assertSame(20, $watch->stop());
+        self::assertSame(20, $copy->elapsedNanoseconds());
+        self::assertSame(10, $watch->elapsedSinceMarkNanoseconds());
+        self::assertSame(5, $copy->elapsedSinceMarkNanoseconds());
+        self::assertSame(6, $source->reads);
+
+        $source->tick = 130;
+        self::assertSame(20, $watch->elapsedNanoseconds());
+        self::assertSame(10, $watch->elapsedSinceMarkNanoseconds());
+        $watch->markLastSample();
+        self::assertSame(0, $watch->elapsedSinceMarkNanoseconds());
+        self::assertSame(6, $source->reads);
+    }
+
+    public function testMarksUseOriginalReadingsAcrossTheNativeIntegerBoundary(): void
+    {
+        foreach ([0, 0.25] as $origin) {
+            $source = new class($origin) implements MonotonicClockInterface {
+                public int $reads = 0;
+                public function __construct(public int|float $tick) {}
+                public function nowNanoseconds(): int|float
+                {
+                    ++$this->reads;
+                    return $this->tick;
+                }
+            };
+            $watch = new Stopwatch($source);
+            $source->tick = PHP_INT_MAX - 999_998;
+            $watch->elapsedNanoseconds();
+            $watch->markLastSample();
+            $source->tick = PHP_INT_MAX + 1.0;
+            $watch->elapsedNanoseconds();
+            self::assertSame(999_999, $watch->elapsedSinceMarkNanoseconds());
+            $source->tick += 2048.0;
+            $watch->elapsedNanoseconds();
+            self::assertSame(1_002_047, $watch->elapsedSinceMarkNanoseconds());
+            self::assertSame(4, $source->reads);
+        }
+    }
+
 }
