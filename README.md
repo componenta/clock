@@ -182,3 +182,7 @@ Deadline computes its remaining budget directly from the original and current va
 The independent oracle also exercises complete `Deadline` sequences near integer and binary64 boundaries. It checks exact expiration, non-increasing remaining time, exact integer-only sequences and bounded floating approximation against Python Fraction. Each sample exercises both public query methods.
 
 The independent oracle additionally checks `Stopwatch` against exact elapsed differences over the same sequences, including non-decreasing results, exact representable durations, bounded floating error, and stable final duration without further source reads. Independent random binary64 origins and budgets extend the fixed-boundary cases.
+
+### Independent measurement marks
+
+`Stopwatch::markLastSample()` marks the last accepted clock reading. `elapsedSinceMarkNanoseconds()` returns the elapsed nanoseconds between that mark and the last accepted reading, without reading the clock. Initially the mark is the start. Use `elapsedNanoseconds()` to refresh the running stopwatch first. A mark does not reset total elapsed time or resume a stopped stopwatch. The mark and last accepted sample survive a rejected read; clones keep independent marks. Both methods reject overlapping sampling and incomplete initialization. The calculation uses the original monotonic readings rather than differences of rounded duration reports.
