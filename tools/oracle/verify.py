@@ -52,10 +52,13 @@ if len(lines) != len(pairs):
 
 exact = approximate = one_ulp = 0
 for index, ((left, right), line) in enumerate(zip(pairs, lines), 1):
-    comparison, difference = json.loads(line)
+    comparison, difference, accepted = json.loads(line)
     a, b = Fraction(left), Fraction(right)
     expected_comparison = (a > b) - (a < b)
     expected_difference = abs(a - b)
+    expected_acceptance = [a >= b, type(left) is int and a >= b]
+    if accepted != expected_acceptance:
+        raise SystemExit(f'Pair {index}: wrong reading validation for {left!r}, {right!r}: {accepted}, expected {expected_acceptance}')
     if comparison != expected_comparison:
         raise SystemExit(f'Pair {index}: incorrect ordering for {left!r}, {right!r}: {comparison}')
     if not math.isfinite(difference) or difference < 0:
@@ -85,6 +88,7 @@ for index, ((left, right), line) in enumerate(zip(pairs, lines), 1):
 
 print(f'Independent nanosecond oracle: {len(pairs)} ordered pairs passed (PHP_INT_MAX={MAX})')
 print(f'  exact: {exact}; approximate: {approximate}; within one ULP of correctly rounded: {one_ulp}')
+print(f'Independent MonotonicReading oracle: {2 * len(pairs)} general and integer-only validation decisions passed')
 
 
 # Public Deadline contract: test monotone sequences near arithmetic boundaries.

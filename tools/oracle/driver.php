@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use Componenta\Clock\Internal\NanosecondArithmetic;
+use Componenta\Clock\MonotonicReading;
 
 require dirname(__DIR__, 2) . '/src/Internal/NanosecondArithmetic.php';
+require dirname(__DIR__, 2) . '/src/MonotonicReading.php';
 
 error_reporting(E_ALL);
 ini_set('display_errors', 'stderr');
@@ -21,7 +23,19 @@ while (($line = fgets(STDIN)) !== false) {
         $difference = $comparison >= 0
             ? NanosecondArithmetic::subtract($left, $right)
             : NanosecondArithmetic::subtract($right, $left);
-        echo json_encode([$comparison, $difference], JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION), "\n";
+        $accepted = [];
+        foreach ([false, true] as $integerOnly) {
+            try {
+                $validated = MonotonicReading::validate($left, $right, $integerOnly);
+                if ($validated !== $left) {
+                    throw new LogicException('Validation changed the original representation.');
+                }
+                $accepted[] = true;
+            } catch (RuntimeException) {
+                $accepted[] = false;
+            }
+        }
+        echo json_encode([$comparison, $difference, $accepted], JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION), "\n";
     } catch (Throwable $failure) {
         fwrite(STDERR, sprintf("Pair %d: %s%s\n", $index, $line, (string) $failure));
         exit(1);

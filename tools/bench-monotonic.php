@@ -22,6 +22,10 @@ if (($argv[1] ?? '') === '--worker') {
     foreach ([MonotonicClock::class, Stopwatch::class, Deadline::class, Componenta\Clock\Internal\MonotonicInterval::class] as $class) {
         check(str_starts_with(realpath((new ReflectionClass($class))->getFileName()), $source . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR), 'Wrong source for ' . $class);
     }
+    if (is_file($source . '/src/MonotonicReading.php')) {
+        check(realpath((new ReflectionClass(Componenta\Clock\MonotonicReading::class))->getFileName())
+            === realpath($source . '/src/MonotonicReading.php'), 'Wrong validator source.');
+    }
     $native = new MonotonicClock();
     $manual = new ManualMonotonicClock();
     $previous = $native->nowNanoseconds();
@@ -62,12 +66,18 @@ if (($argv[1] ?? '') === '--worker') {
     exit(0);
 }
 
-$old = realpath($argv[1] ?? '');
-check($old !== false && is_file($old . '/src/Stopwatch.php'), 'Pass the pinned previous source root.');
-$roots = ['previous' => $old, 'candidate' => dirname(__DIR__)];
+$roots = [];
+foreach (['original', 'marks', 'previous'] as $index => $mode) {
+    $source = realpath($argv[$index + 1] ?? '');
+    check($source !== false && is_file($source . '/src/Stopwatch.php'), 'Pass all three pinned source roots.');
+    $roots[$mode] = $source;
+}
+$roots['candidate'] = dirname(__DIR__);
 $samples = [];
 for ($round = 0; $round < 7; ++$round) {
-    $order = $round % 2 === 0 ? $roots : array_reverse($roots, true);
+    $offset = $round % count($roots);
+    $order = array_slice($roots, $offset, null, true) + array_slice($roots, 0, $offset, true);
+    if ($round % 2 !== 0) { $order = array_reverse($order, true); }
     foreach ($order as $mode => $root) {
         $process = proc_open([PHP_BINARY, '-d', 'opcache.enable_cli=0', __FILE__, '--worker', $root],
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);

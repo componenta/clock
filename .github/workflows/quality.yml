@@ -44,6 +44,18 @@ jobs:
           ref: 155f2d68490f7c3c276502dfcebd7a6642541903
           path: .baseline-clock
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: componenta/clock
+          ref: 636aa2d4273f0a0658f1a0410acaeb2fcc4755a6
+          path: .marks-clock
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: componenta/clock
+          ref: b0ca06ebc4af660e70e533ab1a8528a4d7e50cb9
+          path: .previous-clock
+          persist-credentials: false
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
         with:
           php-version: '8.5'
@@ -55,7 +67,9 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git -C .baseline-clock rev-parse HEAD)" = "155f2d68490f7c3c276502dfcebd7a6642541903"
-          php tools/bench-monotonic.php .baseline-clock
+          test "$(git -C .marks-clock rev-parse HEAD)" = "636aa2d4273f0a0658f1a0410acaeb2fcc4755a6"
+          test "$(git -C .previous-clock rev-parse HEAD)" = "b0ca06ebc4af660e70e533ab1a8528a4d7e50cb9"
+          php tools/bench-monotonic.php .baseline-clock .marks-clock .previous-clock
   standalone:
     runs-on: ubuntu-latest
     strategy:

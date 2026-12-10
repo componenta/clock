@@ -25,7 +25,23 @@ final class MonotonicReading
         int|float|null $previous = null,
         bool $integerOnly = false,
     ): int|float {
-        if ($reading < 0 || (is_float($reading) && ($integerOnly || !is_finite($reading)))) {
+        if ($reading < 0) {
+            throw new RuntimeException('Invalid monotonic clock reading.');
+        }
+
+        // Native 64-bit and integer-only consumers need no mixed-number
+        // normalization or floating-point validity checks for integer samples.
+        if (is_int($reading)) {
+            if ($previous === null) {
+                return $reading;
+            }
+            if (is_int($previous)) {
+                if ($reading < $previous) {
+                    throw new RuntimeException('The monotonic clock moved backwards.');
+                }
+                return $reading;
+            }
+        } elseif ($integerOnly || !is_finite($reading)) {
             throw new RuntimeException('Invalid monotonic clock reading.');
         }
 

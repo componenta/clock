@@ -47,5 +47,15 @@ final class MonotonicReadingTest extends TestCase
             }
         }
         self::assertSame(1, MonotonicReading::validate(1, 0, integerOnly: true));
+        self::assertSame(1, MonotonicReading::validate(1, 0.75, integerOnly: true));
+        self::assertSame(PHP_INT_MAX, MonotonicReading::validate(PHP_INT_MAX, integerOnly: true));
+        foreach ([[-1, 0], [1, 1.25], [PHP_INT_MAX - 1, PHP_INT_MAX], [PHP_INT_MAX, PHP_INT_MAX + 1.0]] as [$reading, $previous]) {
+            try {
+                MonotonicReading::validate($reading, $previous, integerOnly: true);
+                self::fail('An invalid or regressing integer sample was accepted.');
+            } catch (RuntimeException) {
+                self::assertTrue(true);
+            }
+        }
     }
 }

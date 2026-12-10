@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Componenta\Clock\Internal;
 
 use Componenta\Clock\MonotonicClockInterface;
-use LogicException;
 use Componenta\Clock\MonotonicReading;
+use LogicException;
 
 /** @internal Shared validated sampling state for an elapsed interval. */
 final class MonotonicInterval
