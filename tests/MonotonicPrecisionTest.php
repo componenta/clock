@@ -344,4 +344,64 @@ final class MonotonicPrecisionTest extends TestCase
         $source->tick = 4294967295.5;
         self::assertSame(2147483648.5, $watch->stop());
     }
+
+    public function testDeadlineClampsIntegralFloatOvershootToZero(): void
+    {
+        foreach ([100, 100.0] as $origin) {
+            foreach ([5, 5.0] as $budget) {
+                foreach ([106, 106.0] as $overshoot) {
+                    $source = new class($origin) implements MonotonicClockInterface {
+                        public function __construct(public int|float $tick) {}
+                        public function nowNanoseconds(): int|float { return $this->tick; }
+                    };
+                    $deadline = Deadline::after($budget, $source);
+                    $source->tick = 104;
+                    self::assertSame(is_float($budget) ? 1.0 : 1, $deadline->remainingNanoseconds());
+                    self::assertFalse($deadline->isExpired());
+
+                    // The first observation at or after the boundary may skip it.
+                    $source->tick = $overshoot;
+                    self::assertSame(0, $deadline->remainingNanoseconds());
+                    self::assertTrue($deadline->isExpired());
+                    $source->tick = 107.0;
+                    self::assertSame(0, $deadline->remainingNanoseconds());
+                }
+            }
+        }
+    }
+
+    public function testIntegralFloatSamplesCanHaveAnExactOddIntegerDifference(): void
+    {
+        if (PHP_INT_SIZE !== 8) {
+            self::markTestSkipped('An exact odd integer above 2^53 requires 64-bit PHP.');
+        }
+
+        $source = new class implements MonotonicClockInterface {
+            public float $tick = 1.0;
+            public function nowNanoseconds(): float { return $this->tick; }
+        };
+        $watch = new Stopwatch($source);
+        // Both ticks are exactly represented; their difference is 2^53 + 1.
+        $source->tick = 9007199254740994.0;
+        self::assertSame(9007199254740993, $watch->elapsedNanoseconds());
+        self::assertSame(9007199254740993, $watch->stop());
+    }
+
+    public function testRepresentableFractionalRemainderIsNotRoundedThroughAnElapsedDuration(): void
+    {
+        $source = new class implements MonotonicClockInterface {
+            public float $tick = 0.3333333333333334;
+            public function nowNanoseconds(): float { return $this->tick; }
+        };
+        $deadline = Deadline::after(1.0000000000000004, $source);
+
+        $source->tick = 1.0000000000000002;
+        // Exact represented result: 6004799503160667 / 2^54.
+        self::assertSame(0.33333333333333365, $deadline->remainingNanoseconds());
+        self::assertFalse($deadline->isExpired());
+
+        $source->tick = 1.5;
+        self::assertSame(0, $deadline->remainingNanoseconds());
+        self::assertTrue($deadline->isExpired());
+    }
 }

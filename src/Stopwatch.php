@@ -54,6 +54,35 @@ final class Stopwatch
     }
 
     /**
+     * Set an independent measurement mark at the last successful sample.
+     * Does not read the clock, reset elapsed time or resume a stopped watch.
+     * @throws LogicException During initialization or an overlapping read.
+     */
+    public function markLastSample(): void
+    {
+        if ($this->initializing) {
+            throw new LogicException('The stopwatch is being initialized.');
+        }
+
+        $this->interval->markLastSample();
+    }
+
+    /**
+     * Measure from the mark (initially the start) to the last successful sample.
+     * Does not read the clock. Call elapsedNanoseconds() to refresh a running
+     * watch first. A stopped watch retains its final sample.
+     * @throws LogicException During initialization or an overlapping read.
+     */
+    public function elapsedSinceMarkNanoseconds(): int|float
+    {
+        if ($this->initializing) {
+            throw new LogicException('The stopwatch is being initialized.');
+        }
+
+        return $this->interval->elapsedSinceMarkNanoseconds();
+    }
+
+    /**
      * Freeze and return elapsed time. Subsequent calls do not consult the source.
      * If the final read fails, the stopwatch remains running.
      * @throws LogicException If another read is already in progress.

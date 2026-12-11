@@ -254,4 +254,30 @@ final class CalendarBoundaryTest extends TestCase
         }
         self::assertSame($expected, FrozenClock::atDate(1919, 3, 31, $zone)->now()->getTimestamp());
     }
+
+    public function testRollbackAtMidnightCannotReturnAnInstantInThePreviousDate(): void
+    {
+        // Nuuk's 2024-10-27 transition at 01:00 UTC rolled the local
+        // clock from the nominal midnight back to the previous day.
+        // The first actual October 27 instant was 02:00 UTC.
+        $zone = 'America/Nuuk';
+        $expected = 1729994400;
+        $source = new FrozenClock('2024-10-27 12:00:00', $zone);
+        $live = DateTimeFactory::inTimezone($zone, $source);
+
+        foreach ([$source, $live] as $calendar) {
+            $source->freeze('2024-10-27 12:00:00');
+            $first = $calendar->today();
+            self::assertSame($expected, $first->getTimestamp());
+            self::assertSame('2024-10-27 00:00:00.000000-02:00', $first->format('Y-m-d H:i:s.uP'));
+            $previous = DateTimeImmutable::createFromTimestamp($expected - 1)->setTimezone($first->getTimezone());
+            self::assertSame('2024-10-26 23:59:59-02:00', $previous->format('Y-m-d H:i:sP'));
+
+            $source->freeze('2024-10-26 12:00:00');
+            self::assertSame($expected, $calendar->tomorrow()->getTimestamp());
+            $source->freeze('2024-10-28 12:00:00');
+            self::assertSame($expected, $calendar->yesterday()->getTimestamp());
+        }
+        self::assertSame($expected, FrozenClock::atDate(2024, 10, 27, $zone)->now()->getTimestamp());
+    }
 }

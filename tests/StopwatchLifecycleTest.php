@@ -64,7 +64,13 @@ final class StopwatchLifecycleTest extends TestCase
         $fiber = new Fiber($watch->stop(...));
         self::assertSame('sampling', $fiber->start());
         try {
-            foreach ([fn () => $watch->stop(), fn () => $watch->elapsedNanoseconds(), fn () => clone $watch] as $call) {
+            foreach ([
+                fn () => $watch->stop(),
+                fn () => $watch->elapsedNanoseconds(),
+                fn () => $watch->markLastSample(),
+                fn () => $watch->elapsedSinceMarkNanoseconds(),
+                fn () => clone $watch,
+            ] as $call) {
                 $caught = null;
                 try {
                     $call();
@@ -225,4 +231,31 @@ final class StopwatchLifecycleTest extends TestCase
         $replacement->advance(7);
         self::assertSame(7, $watch->stop());
     }
+
+    public function testMarksCannotObserveAnIncompletelyInitializedStopwatch(): void
+    {
+        foreach (['markLastSample', 'elapsedSinceMarkNanoseconds'] as $method) {
+            $watch = new \ReflectionClass(Stopwatch::class)->newInstanceWithoutConstructor();
+            $source = new class($watch, $method) implements MonotonicClockInterface {
+                public function __construct(private Stopwatch $watch, private string $method) {}
+                public function nowNanoseconds(): int
+                {
+                    $this->watch->{$this->method}();
+                    return 100;
+                }
+            };
+            try {
+                $watch->__construct($source);
+                self::fail('A mark accessed incomplete sampling state.');
+            } catch (LogicException) {
+                $clock = new ManualMonotonicClock(100);
+                $watch->__construct($clock);
+                $clock->advance(7);
+                self::assertSame(7, $watch->elapsedNanoseconds());
+                $watch->markLastSample();
+                self::assertSame(0, $watch->elapsedSinceMarkNanoseconds());
+            }
+        }
+    }
+
 }

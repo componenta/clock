@@ -7,7 +7,7 @@ use Componenta\Clock\MonotonicClockInterface;
 use Componenta\Clock\Stopwatch;
 
 $source = dirname(__DIR__, 2) . '/src/';
-foreach (['MonotonicClockInterface.php', 'Internal/NanosecondArithmetic.php', 'Internal/MonotonicInterval.php', 'Deadline.php', 'Stopwatch.php'] as $file) {
+foreach (['MonotonicClockInterface.php', 'Internal/NanosecondArithmetic.php', 'MonotonicReading.php', 'Internal/MonotonicInterval.php', 'Deadline.php', 'Stopwatch.php'] as $file) {
     require $source . $file;
 }
 
