@@ -39,9 +39,6 @@
             "config-providers": [
                 "Componenta\\Clock\\ConfigProvider"
             ]
-        },
-        "branch-alias": {
-            "dev-refactor/monotonic-standalone-clock-2026-11-29": "2.0.x-dev"
         }
     },
     "minimum-stability": "stable",
