@@ -21,6 +21,7 @@ final class Stopwatch
      */
     public function __construct(MonotonicClockInterface $clock = new MonotonicClock())
     {
+        // @phpstan-ignore property.uninitializedReadonly (isset safely checks for an explicit second constructor call.)
         if (isset($this->interval) || $this->initializing) {
             throw new LogicException('The stopwatch is already initialized.');
         }

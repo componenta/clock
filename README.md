@@ -112,7 +112,7 @@ The `FrozenClock::$frozen` property also returns an independent snapshot; mutate
 |---|---|
 | `Clock::utc()` / `Clock::local()` | Native wall clock in UTC or the PHP default timezone captured at construction. |
 | `Clock::inTimezone(DateTimeZone\|string $timezone)` | Native wall clock in an explicit timezone. `new Clock()` still defaults to UTC. |
-| `TimezoneAwareInterface::$timezone` / `withTimezone(DateTimeZone\|string $timezone)` | Timezone snapshot and non-mutating timezone conversion. Same resolved name returns the same instance. |
+| `TimezoneAwareInterface::$timezone` / `withTimezone(DateTimeZone\|string $timezone): static` | Timezone snapshot and immutable conversion. The result retains the clock or factory type. An unchanged timezone name returns the same instance. |
 | `DateTimeFactory::utc($clock)` / `local($clock)` / `inTimezone($timezone, $clock)` | Calendar factory with optional PSR-20 source. Default source: native UTC clock. |
 | `FrozenClock::fromClock(ClockInterface $clock, DateTimeZone\|string\|null $timezone = null)` | Snapshot exactly one reading; null preserves its timezone. |
 | `FrozenClock::advance(string\|DateInterval $modifier)` | Apply a signed calendar interval or native relative modifier. |

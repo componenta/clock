@@ -23,6 +23,7 @@ final class Clock implements ClockInterface, TimezoneAwareInterface
     /** @throws Exception\InvalidTimezoneException For an invalid timezone. */
     public function __construct(DateTimeZone|string|null $timezone = 'UTC')
     {
+        // @phpstan-ignore property.uninitializedReadonly (isset safely checks for an explicit second constructor call.)
         if (isset($this->resolvedTimezone)) {
             throw new \LogicException('The clock is already initialized.');
         }
@@ -45,7 +46,7 @@ final class Clock implements ClockInterface, TimezoneAwareInterface
         return new self($timezone);
     }
 
-    public function withTimezone(DateTimeZone|string $timezone): self
+    public function withTimezone(DateTimeZone|string $timezone): static
     {
         $resolved = self::resolveTimezone($timezone);
 

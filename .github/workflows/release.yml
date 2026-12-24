@@ -17,7 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         php: ['8.4', '8.5']
-        config: ['3', '4']
+        config: ['4.1']
     steps:
       - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
@@ -29,7 +29,7 @@ jobs:
       - run: composer validate --strict
       - name: Install published dependencies
         run: >-
-          composer update --with="componenta/config:^${{ matrix.config }}.0"
+          composer update --with="componenta/config:^${{ matrix.config }}"
           --no-interaction --no-progress --prefer-dist
       - run: composer test
 

@@ -62,7 +62,7 @@ final class DateTimeFactory implements DateTimeFactoryInterface
         return $this->timezone;
     }
 
-    public function withTimezone(DateTimeZone|string $timezone): self
+    public function withTimezone(DateTimeZone|string $timezone): static
     {
         $resolved = self::resolveTimezone($timezone);
 

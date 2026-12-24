@@ -44,8 +44,6 @@ final class TimezoneTransitions
             return null;
         }
 
-        $transitions = $timezone->getTransitions($timestamp - $before, $timestamp + $after);
-
-        return $transitions === false ? [] : $transitions;
+        return $timezone->getTransitions($timestamp - $before, $timestamp + $after) ?: [];
     }
 }

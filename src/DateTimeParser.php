@@ -45,7 +45,7 @@ final class DateTimeParser
 
         try {
             $date = new DateTimeImmutable($value, $timezone);
-        } catch (DateMalformedStringException|ValueError) {
+        } catch (DateMalformedStringException) {
             return null;
         }
         if (self::hasParseErrors()) {

@@ -109,7 +109,7 @@ $clock->freeze('2026-06-10 09:00:00');
 |---|---|
 | `Clock::utc()`, `Clock::local()` | Системные часы UTC или часовой пояс PHP, зафиксированный при создании. |
 | `Clock::inTimezone($timezone)` | Системные часы в заданном часовом поясе. Конструктор без аргументов по-прежнему выбирает UTC. |
-| `TimezoneAwareInterface::$timezone`, `withTimezone($timezone)` | Независимый снимок часового пояса и преобразование без изменения исходного объекта. При совпадении имени возвращается тот же экземпляр. |
+| `TimezoneAwareInterface::$timezone`, `withTimezone($timezone): static` | Свойство возвращает независимый снимок часового пояса. При смене пояса сохраняется тип часов или фабрики. Если имя пояса совпадает, возвращается тот же экземпляр. |
 | `DateTimeFactory::utc($clock)`, `local($clock)`, `inTimezone($timezone, $clock)` | Фабрика с необязательным источником PSR-20. |
 | `FrozenClock::fromClock($clock, $timezone = null)` | Снимок одного показания; null сохраняет часовой пояс результата. |
 | `FrozenClock::advance(string\|DateInterval $modifier)` | Строковый модификатор или знаковый календарный интервал. |

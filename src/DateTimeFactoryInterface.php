@@ -6,7 +6,6 @@ namespace Componenta\Clock;
 
 use DateTimeImmutable;
 use DateTimeInterface;
-use DateTimeZone;
 
 /**
  * Factory interface for creating DateTimeImmutable instances.
@@ -24,15 +23,6 @@ use DateTimeZone;
  */
 interface DateTimeFactoryInterface extends CalendarInterface
 {
-    /**
-     * Creates a new factory instance with the specified timezone.
-     *
-     * MUST return the same instance if timezone matches current.
-     *
-     * @throws Exception\InvalidTimezoneException When timezone string is invalid
-     */
-    public function withTimezone(DateTimeZone|string $timezone): self;
-
     /**
      * Creates a datetime from a Unix timestamp.
      *
@@ -81,20 +71,9 @@ interface DateTimeFactoryInterface extends CalendarInterface
      *
      * PHP's datetime handling normalizes overflow values (e.g., month 13
      * becomes January of next year, day 32 becomes next month).
-     * The PHPDoc ranges are recommendations for valid dates, not enforced constraints.
+     * Use createStrict() to reject invalid components and nonexistent local times.
      *
-     * Note: Due to PHP's normalization behavior, this method rarely throws.
-     * Use validation before calling if strict date checking is required.
-     *
-     * @param int<1, 9999> $year
-     * @param int<1, 12> $month
-     * @param int<1, 31> $day
-     * @param int<0, 23> $hour
-     * @param int<0, 59> $minute
-     * @param int<0, 59> $second
-     * @param int<0, 999999> $microsecond
-     *
-     * @throws Exception\DateTimeParseException On catastrophic failure (extremely rare)
+     * @throws Exception\DateTimeParseException If PHP cannot construct the date.
      */
     public function create(
         int $year,

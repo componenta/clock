@@ -9,9 +9,9 @@
         "psr/clock": "^1.0"
     },
     "require-dev": {
-        "componenta/config": "^3.0 || ^4.0",
+        "componenta/config": "^4.1",
         "infection/infection": "^0.35.4",
-        "phpunit/phpunit": "^12.0"
+        "phpunit/phpunit": "^12.0 || ^13.4.7"
     },
     "autoload": {
         "psr-4": {
@@ -35,6 +35,10 @@
         }
     },
     "extra": {
+        "branch-alias": {
+            "dev-main": "2.1.x-dev",
+            "dev-dev": "2.1.x-dev"
+        },
         "componenta": {
             "config-providers": [
                 "Componenta\\Clock\\ConfigProvider"

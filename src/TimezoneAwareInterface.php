@@ -18,5 +18,5 @@ interface TimezoneAwareInterface
      *
      * @throws Exception\InvalidTimezoneException For an invalid timezone.
      */
-    public function withTimezone(DateTimeZone|string $timezone): self;
+    public function withTimezone(DateTimeZone|string $timezone): static;
 }

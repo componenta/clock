@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Componenta\Clock;
 
 use DateTimeImmutable;
-use DateTimeZone;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -18,8 +17,6 @@ use Psr\Clock\ClockInterface;
  */
 interface CalendarInterface extends ClockInterface, TimezoneAwareInterface
 {
-    public function withTimezone(DateTimeZone|string $timezone): self;
-
     /** Beginning of the current local day, normalized by PHP if midnight is skipped. */
     public function today(): DateTimeImmutable;
 
