@@ -48,6 +48,6 @@
     "minimum-stability": "stable",
     "prefer-stable": true,
     "suggest": {
-        "componenta/config": "Required only for Componenta ConfigProvider and DI integration (^3.0 or ^4.0)."
+        "componenta/config": "Required only for Componenta ConfigProvider and DI integration (^4.1)."
     }
 }

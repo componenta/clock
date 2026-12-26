@@ -31,7 +31,7 @@ final class UtcDateTimeCodec
     {
         $timezone = new DateTimeZone('UTC');
 
-        foreach (['!' . self::FORMAT, '!Y-m-d H:i:s'] as $format) {
+        foreach (['!X-m-d H:i:s.u', '!X-m-d H:i:s'] as $format) {
             $date = DateTimeImmutable::createFromFormat($format, $value, $timezone);
             if ($date instanceof DateTimeImmutable && DateTimeImmutable::getLastErrors() === false) {
                 return $date;

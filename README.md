@@ -14,7 +14,7 @@ When `componenta/composer-plugin` is installed, the provider is added to the gen
 ## Requirements
 
 - PHP 8.4+ with `mbstring`
-- Componenta Config 3 or 4 only when using ConfigProvider (install explicitly)
+- Componenta Config `^4.1` only when using ConfigProvider (install explicitly)
 - `psr/clock`
 
 ## Related Packages
@@ -98,7 +98,7 @@ Subtract readings from the same source to measure elapsed time. Do not serialize
 
 ### Installation compatibility
 
-This development branch prepares a version 2 release: `componenta/config` is optional at runtime. Applications that use `ConfigProvider` must explicitly require Config 3 or 4. The existing 1.x line retains its original installation contract. Calendar-time behavior and PSR-20 aliases are unchanged.
+Clock 2 makes `componenta/config` optional at runtime. Applications that use `ConfigProvider` explicitly require Config `^4.1`. The 1.x line retains its original installation contract.
 
 The `FrozenClock::$frozen` property also returns an independent snapshot; mutate frozen time only through `advance()` or `freeze()`. Explicit constructor reinitialization of an existing factory or frozen clock is unsupported and raises `LogicException`. These changes protect the configuration and preserve existing readable property names and public method signatures.
 

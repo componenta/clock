@@ -20,6 +20,26 @@ final class UtcDateTimeCodecTest extends TestCase
     }
 
     /** @return iterable<string, array{string, string}> */
+    public static function expandedDates(): iterable
+    {
+        yield 'five-digit year' => ['+10000-01-01T00:00:00.123456+00:00', '10000-01-01 00:00:00.123456'];
+        yield 'negative year' => ['-0001-01-01T00:00:00.123456+00:00', '-0001-01-01 00:00:00.123456'];
+        yield 'UTC crosses into a five-digit year' => ['9999-12-31T23:59:59.999999-01:00', '10000-01-01 00:59:59.999999'];
+    }
+
+    #[DataProvider('expandedDates')]
+    public function testExpandedYearsRoundTrip(string $input, string $stored): void
+    {
+        $instant = new DateTimeImmutable($input);
+        self::assertSame($stored, UtcDateTimeCodec::format($instant));
+
+        $decoded = UtcDateTimeCodec::parse($stored);
+        self::assertInstanceOf(DateTimeImmutable::class, $decoded);
+        self::assertSame($instant->format('U.u'), $decoded->format('U.u'));
+        self::assertSame('UTC', $decoded->getTimezone()->getName());
+    }
+
+    /** @return iterable<string, array{string, string}> */
     public static function persistedDates(): iterable
     {
         yield 'microseconds' => ['2032-02-29 10:11:12.123456', '2032-02-29 10:11:12.123456 UTC'];
